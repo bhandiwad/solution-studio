@@ -1,0 +1,7 @@
+NTT dedicated private cloud — architecture planning baseline
+Planning reference for Solution Studio. The platform choices below reflect this workspace's design baseline; capacity, prices and contractual commitments require the normal reviews.
+NTT Dedicated Private Cloud uses OpenShift Virtualization. Kubernetes clusters run in guest VMs. VMware is a migration source, never the target platform.
+The dedicated foundation uses virtual Palo Alto firewalls in HA, virtual F5 load balancers in HA, internet connectivity, Pure Storage, Portworx, Rubrik backup and NTT-managed operations. Reuse bundled services; do not add a second appliance or charge twice.
+Keep management and backup in separate zones. Show control-plane and infrastructure nodes, DNS, certificates, bastion, identity, monitoring, logging and backup in the architecture.
+Separate partner ingress/DMZ, application and data zones. Application-to-database relationships require a named application group or explicit connection; shared VLAN membership alone is not proof of dependency.
+Preserve the customer's requested counts, source inventory and explicit exclusions. A no-DR request remains no DR. If DR is requested, propose all application workloads initially and derive standard recovery infrastructure; exclusions need a stated decision.

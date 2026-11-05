@@ -1,0 +1,5740 @@
+{
+  "schema_version": "1.0",
+  "name": "NTT cloud solution builder - rules, parameters and SKU template",
+  "generated": "2026-10-03",
+  "state": "implementation_baseline_not_approved_catalog",
+  "how_to_use": [
+    "Rules with severity 'block' must be satisfied or not_applicable before requirements_confirmed.",
+    "Every rule evaluation returns: status (satisfied|violated|unknown|not_applicable), finding, question, recommendation, bom_delta, assumptions, evidence.",
+    "Parameters are defaults; source_type 'ntt_catalog' or 'vendor_constraint' must be replaced/verified with versioned sources.",
+    "SKUs are a naming template. unit_price is null until loaded from the approved NTT catalog. Wildcards (*) and <placeholders> resolve against the catalog.",
+    "'requires' on a SKU is the dependency graph: 'A|B' means either A or B satisfies it."
+  ],
+  "enums": {
+    "severity": [
+      "block",
+      "warn",
+      "info"
+    ],
+    "rule_type": [
+      "gate",
+      "calculation",
+      "validation",
+      "dependency",
+      "licensing",
+      "commercial",
+      "recommendation"
+    ],
+    "source_type": [
+      "vendor_constraint",
+      "ntt_catalog",
+      "engineering_calc",
+      "configurable_default",
+      "best_practice"
+    ],
+    "criticality_tier": [
+      "T1",
+      "T2",
+      "T3",
+      "T4"
+    ],
+    "design_state": [
+      "indicative_estimate",
+      "requirements_confirmed",
+      "quote_ready"
+    ],
+    "evaluation_status": [
+      "satisfied",
+      "violated",
+      "unknown",
+      "not_applicable"
+    ]
+  },
+  "rule_count": 191,
+  "rules": [
+    {
+      "id": "GOV-001",
+      "name": "Every workload belongs to a named business service",
+      "category": "governance",
+      "rule_type": "gate",
+      "severity": "block",
+      "source_type": "best_practice",
+      "when": "workload.business_service is null OR workload.owner is null OR workload.criticality_tier is null",
+      "then": "Do not size the workload. Ask for service name, owner and criticality tier (T1 mission critical, T2 business critical, T3 important, T4 non-critical).",
+      "bom_impact": [],
+      "ask_if_missing": [
+        "What application or service runs here?",
+        "Who owns it?",
+        "What happens to the business if it is down for 1 hour? For 1 day?"
+      ],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "GOV-002",
+      "name": "Region, site and residency before any pricing",
+      "category": "governance",
+      "rule_type": "gate",
+      "severity": "block",
+      "source_type": "ntt_catalog",
+      "when": "request.target_region is null OR request.data_residency is null",
+      "then": "Block SKU selection. Filter catalog to SKUs available in the confirmed region and residency zone. Unconfirmed availability becomes an open dependency.",
+      "bom_impact": [],
+      "ask_if_missing": [
+        "Which NTT DC / region is primary? Which is DR?",
+        "Must data, backups, logs and support access stay in-country?"
+      ],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "GOV-003",
+      "name": "Migration approach per workload",
+      "category": "governance",
+      "rule_type": "gate",
+      "severity": "warn",
+      "source_type": "best_practice",
+      "when": "workload.migration_approach is null",
+      "then": "Ask and record one of: rehost, replatform, refactor, retire, retain. Default to rehost and mark as assumption. Retire candidates get no BoM lines.",
+      "bom_impact": [],
+      "ask_if_missing": [
+        "Are you moving existing VMs as-is, moving to containers, or both?"
+      ],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "GOV-004",
+      "name": "Label every sizing input by evidence type",
+      "category": "governance",
+      "rule_type": "validation",
+      "severity": "warn",
+      "source_type": "best_practice",
+      "when": "any sizing input without evidence_type",
+      "then": "Tag each CPU/RAM/storage/network number as allocated, measured or estimated. Measured data must cover >= min_measurement_days and include a known peak; otherwise flag as unrepresentative.",
+      "bom_impact": [],
+      "ask_if_missing": [
+        "Are these numbers what is allocated today or what is actually used?",
+        "Does the data include month-end, sale days or batch peaks?"
+      ],
+      "params": [
+        "min_measurement_days"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "GOV-005",
+      "name": "RPO and RTO mandatory for T1/T2",
+      "category": "governance",
+      "rule_type": "gate",
+      "severity": "block",
+      "source_type": "best_practice",
+      "when": "workload.criticality_tier in [T1,T2] AND (rpo_minutes is null OR rto_minutes is null)",
+      "then": "Design cannot leave 'indicative' state. Ask RPO and RTO separately.",
+      "bom_impact": [],
+      "ask_if_missing": [
+        "How much data can you afford to lose?",
+        "How long can the service be down?"
+      ],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "GOV-006",
+      "name": "Three design states",
+      "category": "governance",
+      "rule_type": "gate",
+      "severity": "block",
+      "source_type": "best_practice",
+      "when": "always",
+      "then": "State = indicative_estimate until all GOV gates pass; requirements_confirmed when all block rules are satisfied or not_applicable; quote_ready only when catalog version is pinned, no unpriced lines remain, and named solution architect plus commercial approver have signed off. AI output alone never sets quote_ready.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "GOV-007",
+      "name": "Every BoM line is traceable",
+      "category": "governance",
+      "rule_type": "validation",
+      "severity": "block",
+      "source_type": "best_practice",
+      "when": "bom_line.trace is empty",
+      "then": "Reject the line. Each line must cite a requirement_id or the rule_id that added it.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "GOV-008",
+      "name": "Prices only from the versioned catalog",
+      "category": "governance",
+      "rule_type": "gate",
+      "severity": "block",
+      "source_type": "ntt_catalog",
+      "when": "bom_line.unit_price is null OR price source is not catalog",
+      "then": "Mark line 'unpriced', list it in open items, and block quote_ready. Never put zero, never estimate a price from memory or public cloud list prices.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "GOV-009",
+      "name": "Unknown inputs become labelled scenarios",
+      "category": "governance",
+      "rule_type": "recommendation",
+      "severity": "info",
+      "source_type": "engineering_calc",
+      "when": "required input unknown AND customer cannot answer",
+      "then": "Generate low / base / high scenarios using the parameter ranges, show the BoM and cost for each, and name the single input with the biggest cost impact.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [
+        "scenario_change_rate_pct"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "GOV-010",
+      "name": "Ask the highest-impact questions first",
+      "category": "governance",
+      "rule_type": "recommendation",
+      "severity": "info",
+      "source_type": "best_practice",
+      "when": "open questions > 0",
+      "then": "Order: scope and region, service objectives (RPO/RTO/availability/security), sizing evidence, technology-specific, commercial. Max questions_per_turn per turn.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [
+        "questions_per_turn"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "GOV-011",
+      "name": "Environments must be declared",
+      "category": "governance",
+      "rule_type": "gate",
+      "severity": "warn",
+      "source_type": "configurable_default",
+      "when": "prod present AND non-prod environments not specified",
+      "then": "Ask which environments exist (DEV, SIT, UAT, PreProd, DR). If unanswered, default non-prod to nonprod_size_pct of prod with no HA, no DR, backup retention nonprod_backup_days, and label as assumption.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [
+        "nonprod_size_pct",
+        "nonprod_backup_days"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "GOV-012",
+      "name": "Customer-supplied items are explicit exclusions",
+      "category": "governance",
+      "rule_type": "commercial",
+      "severity": "warn",
+      "source_type": "best_practice",
+      "when": "any component marked customer_supplied (BYOL licence, circuit, certificate, router, AD)",
+      "then": "Add to exclusions with owner and due date. Add a zero-priced BYOL record line so licence compliance is still tracked.",
+      "bom_impact": [
+        "NTT-LIC-BYOL-RECORD"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "GOV-013",
+      "name": "Contract term drives lifecycle checks",
+      "category": "governance",
+      "rule_type": "validation",
+      "severity": "warn",
+      "source_type": "best_practice",
+      "when": "always",
+      "then": "Every OS, DB, hypervisor and app version must be supported for go-live date + contract term. If support ends inside the term, flag and add an upgrade line or an extended-support line.",
+      "bom_impact": [],
+      "ask_if_missing": [
+        "What contract term are we quoting: 1, 3 or 5 years?"
+      ],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "GOV-014",
+      "name": "No vendor or NTT capability invented",
+      "category": "governance",
+      "rule_type": "gate",
+      "severity": "block",
+      "source_type": "best_practice",
+      "when": "recommendation uses a capability, SKU, or support statement not present in catalog or vendor_constraints table",
+      "then": "Do not recommend it. Raise as 'needs confirmation' with the question to ask the product team.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "CMP-001",
+      "name": "Map each VM to the smallest flavour that fits",
+      "category": "compute",
+      "rule_type": "calculation",
+      "severity": "block",
+      "source_type": "ntt_catalog",
+      "when": "workload.type == vm",
+      "then": "Pick the catalog flavour with vCPU >= required AND RAM >= required, lowest price. Never round down either dimension.",
+      "bom_impact": [
+        "NTT-VM-*"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "CMP-002",
+      "name": "Pick flavour family by RAM-to-vCPU ratio",
+      "category": "compute",
+      "rule_type": "calculation",
+      "severity": "info",
+      "source_type": "configurable_default",
+      "when": "workload.type == vm",
+      "then": "ratio = RAM_GiB / vCPU. ratio <= 2.5 -> C (compute, 1:2); <= 5 -> G (general, 1:4); <= 9 -> M (memory, 1:8); > 9 -> X (large memory) or custom flavour.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [
+        "flavour_ratio_breaks"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "CMP-003",
+      "name": "Show like-for-like and rightsized side by side",
+      "category": "compute",
+      "rule_type": "calculation",
+      "severity": "warn",
+      "source_type": "engineering_calc",
+      "when": "evidence_type == measured AND measurement covers peak",
+      "then": "Rightsized vCPU = ceil(p95_cpu_pct x current_vCPU / target_cpu_util_pct); rightsized RAM = max(p95_ram_used x ram_headroom_factor, app_minimum). Always present like-for-like as Option A and rightsized as Option B with BoM delta. Never swap silently.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [
+        "target_cpu_util_pct",
+        "ram_headroom_factor"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "CMP-004",
+      "name": "Never rightsize below vendor or app minimums",
+      "category": "compute",
+      "rule_type": "validation",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "rightsized value < app_minimum (SAP, Oracle, Windows, OpenShift node, appliance VM)",
+      "then": "Use the minimum and note why.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "CMP-005",
+      "name": "Each large VM must fit one host, even after a failure",
+      "category": "compute",
+      "rule_type": "validation",
+      "severity": "block",
+      "source_type": "engineering_calc",
+      "when": "always",
+      "then": "Check VM vCPU <= host usable cores (x overcommit if allowed) and VM RAM <= host usable RAM, on the surviving hosts. NUMA-sensitive VMs (DB, SAP, latency) must fit inside one socket's cores and memory.",
+      "bom_impact": [],
+      "ask_if_missing": [
+        "Is this application NUMA or latency sensitive?"
+      ],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "CMP-006",
+      "name": "Reserve capacity comes from the failure model",
+      "category": "compute",
+      "rule_type": "calculation",
+      "severity": "block",
+      "source_type": "engineering_calc",
+      "when": "cluster in design",
+      "then": "reserve = capacity of the largest N hosts, where N = host failures to tolerate (default prod_host_failures_tolerated). Do not add a blanket % HA overhead.",
+      "bom_impact": [],
+      "ask_if_missing": [
+        "Must the service survive one host, two hosts, a rack or a whole site failing?"
+      ],
+      "params": [
+        "prod_host_failures_tolerated"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "CMP-007",
+      "name": "Minimum cluster sizes",
+      "category": "compute",
+      "rule_type": "validation",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "dedicated cluster in design",
+      "then": "Prod: >= 3 hosts (>= 4 recommended so maintenance does not remove redundancy). vSAN RAID-5 needs >= 4 hosts, RAID-6 >= 6 (vSAN OSA). Non-prod: >= 2 hosts.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": "vSAN ESA has different minimums for erasure coding; confirm against the vSAN version in the catalog."
+    },
+    {
+      "id": "CMP-008",
+      "name": "CPU overcommit follows the service tier",
+      "category": "compute",
+      "rule_type": "calculation",
+      "severity": "block",
+      "source_type": "ntt_catalog",
+      "when": "always",
+      "then": "Dedicated / DB / SAP / latency-sensitive: 1:1. Shared prod: overcommit_prod. Non-prod: overcommit_nonprod. Apply only the ratio the catalog tier allows. Flag if no utilisation evidence.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [
+        "overcommit_prod",
+        "overcommit_nonprod"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "CMP-009",
+      "name": "No memory overcommit in production",
+      "category": "compute",
+      "rule_type": "calculation",
+      "severity": "block",
+      "source_type": "configurable_default",
+      "when": "environment == prod",
+      "then": "Host usable RAM = physical RAM - hypervisor_mem_overhead_gib. Size on committed guest RAM. Never count ballooning, swap or page sharing as capacity.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [
+        "hypervisor_mem_overhead_gib"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "CMP-010",
+      "name": "Post-failure utilisation ceiling",
+      "category": "compute",
+      "rule_type": "validation",
+      "severity": "warn",
+      "source_type": "configurable_default",
+      "when": "cluster in design",
+      "then": "After losing the tolerated hosts, CPU <= max_cpu_util_after_failure and RAM <= max_ram_util_after_failure. If breached, add a host and re-run.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [
+        "max_cpu_util_after_failure",
+        "max_ram_util_after_failure"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "CMP-011",
+      "name": "When to move to dedicated hosts",
+      "category": "compute",
+      "rule_type": "dependency",
+      "severity": "warn",
+      "source_type": "best_practice",
+      "when": "Oracle on VMware OR Windows/SQL BYOL without mobility rights OR regulator demands single tenancy OR customer asks OR any VM > monster_vm thresholds",
+      "then": "Switch those workloads to a dedicated host cluster and recalculate licensing on physical cores.",
+      "bom_impact": [
+        "NTT-DH-*"
+      ],
+      "ask_if_missing": [],
+      "params": [
+        "monster_vm_vcpu",
+        "monster_vm_ram_gib"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "CMP-012",
+      "name": "Anti-affinity for redundant pairs",
+      "category": "compute",
+      "rule_type": "validation",
+      "severity": "block",
+      "source_type": "engineering_calc",
+      "when": "workload is part of an HA pair or cluster (DB primary/standby, AD DCs, firewall HA, Kafka brokers, app nodes)",
+      "then": "Place members on different hosts (and racks for T1). Cluster must have at least as many hosts as members + tolerated failures.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "CMP-013",
+      "name": "GPU requests need explicit checks",
+      "category": "compute",
+      "rule_type": "dependency",
+      "severity": "block",
+      "source_type": "ntt_catalog",
+      "when": "workload.gpu_required == true",
+      "then": "Check GPU model and count available in region; add GPU SKU, vGPU/AI software licence per GPU, and note vMotion/HA limits. Block if the catalog has no GPU in that region.",
+      "bom_impact": [
+        "NTT-GPU-*",
+        "NTT-LIC-NVAIE-GPU"
+      ],
+      "ask_if_missing": [
+        "Training or inference? Which model size? How many GPUs, which memory size?"
+      ],
+      "params": [],
+      "verify_before_production": "Confirm GPU live-migration and HA support for the specific hypervisor version."
+    },
+    {
+      "id": "CMP-014",
+      "name": "OS end-of-support check",
+      "category": "compute",
+      "rule_type": "validation",
+      "severity": "warn",
+      "source_type": "vendor_constraint",
+      "when": "guest OS version end of support < go_live + term",
+      "then": "Flag and quote upgrade or extended support. Known dates: Windows Server 2016 extended support ends 12 Jan 2027; CentOS 7 ended 30 Jun 2024; RHEL 7 is only on paid ELS.",
+      "bom_impact": [
+        "NTT-PS-OSUPGRADE",
+        "NTT-LIC-ELS-*"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "CMP-015",
+      "name": "Every VM gets an OS image line",
+      "category": "compute",
+      "rule_type": "dependency",
+      "severity": "block",
+      "source_type": "ntt_catalog",
+      "when": "workload.type == vm",
+      "then": "Add the catalog OS image/licence SKU for the guest OS, or a BYOL record. Customer-built images are flagged 'not covered by managed OS service' unless catalog says otherwise.",
+      "bom_impact": [
+        "NTT-LIC-WIN-*",
+        "NTT-LIC-RHEL-*",
+        "NTT-LIC-BYOL-RECORD"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "CMP-016",
+      "name": "Management cluster only for dedicated platforms",
+      "category": "compute",
+      "rule_type": "dependency",
+      "severity": "warn",
+      "source_type": "ntt_catalog",
+      "when": "platform_model == dedicated",
+      "then": "Add management cluster (vCenter, NSX managers, monitoring, backup proxies) of mgmt_cluster_hosts hosts. On shared platforms the tenant pays VM resources only, never a share of the control plane.",
+      "bom_impact": [
+        "NTT-DH-MGMT"
+      ],
+      "ask_if_missing": [],
+      "params": [
+        "mgmt_cluster_hosts"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "CMP-017",
+      "name": "Batch and scheduled workloads",
+      "category": "compute",
+      "rule_type": "recommendation",
+      "severity": "info",
+      "source_type": "best_practice",
+      "when": "workload has a fixed run window < 12 h/day",
+      "then": "If catalog supports power-off billing, propose a schedule; else consider placing on the non-prod/DR cluster outside its use window. Show BoM delta.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "VMW-001",
+      "name": "VMware is per-core subscription with a 16-core minimum per CPU",
+      "category": "licensing_vmware",
+      "rule_type": "licensing",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "VMware licence is customer-billable (dedicated or BYOL)",
+      "then": "Licensed cores per host = sockets x max(16, cores_per_socket). Sum across all hosts.",
+      "bom_impact": [
+        "NTT-VMW-VCF-CORE",
+        "NTT-VMW-VVF-CORE"
+      ],
+      "ask_if_missing": [],
+      "params": [
+        "vmw_min_cores_per_order"
+      ],
+      "verify_before_production": "Broadcom has also applied an order-level minimum core count (reported as 72 cores from 2025). Keep as parameter vmw_min_cores_per_order and confirm current terms."
+    },
+    {
+      "id": "VMW-002",
+      "name": "vSAN capacity entitlement",
+      "category": "licensing_vmware",
+      "rule_type": "licensing",
+      "severity": "warn",
+      "source_type": "vendor_constraint",
+      "when": "vSAN used AND VMware customer-billable",
+      "then": "Included vSAN TiB = licensed cores x vsan_tib_per_core for the edition. Add vSAN capacity add-on for raw TiB above entitlement.",
+      "bom_impact": [
+        "NTT-VMW-VSAN-TIB"
+      ],
+      "ask_if_missing": [],
+      "params": [
+        "vsan_tib_per_core_vcf",
+        "vsan_tib_per_core_vvf"
+      ],
+      "verify_before_production": "Entitlement per core has changed since 2024; confirm per edition."
+    },
+    {
+      "id": "VMW-003",
+      "name": "Shared platform hides VMware licensing",
+      "category": "licensing_vmware",
+      "rule_type": "commercial",
+      "severity": "block",
+      "source_type": "ntt_catalog",
+      "when": "platform_model == shared",
+      "then": "VMware licence is NTT internal cost. Do not show a VMware line to the customer.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "VMW-004",
+      "name": "Add-ons only when the design uses them",
+      "category": "licensing_vmware",
+      "rule_type": "licensing",
+      "severity": "warn",
+      "source_type": "vendor_constraint",
+      "when": "design uses distributed firewall, advanced load balancer, or orchestrated DR on VMware",
+      "then": "Add the separate add-on lines (e.g. vDefend firewall, Avi load balancer, Live Recovery / SRM) if not included in the selected edition.",
+      "bom_impact": [
+        "NTT-VMW-ADDON-*"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": "Check what the current VCF/VVF edition bundles."
+    },
+    {
+      "id": "OCP-001",
+      "name": "OpenShift is only recommended for a real container need",
+      "category": "openshift",
+      "rule_type": "recommendation",
+      "severity": "warn",
+      "source_type": "best_practice",
+      "when": "platform == openshift AND workload.containerised == false AND no modernisation plan within contract term",
+      "then": "Recommend VMware or OpenShift Virtualization instead and explain why. Do not propose OpenShift just because containers 'might' come later.",
+      "bom_impact": [],
+      "ask_if_missing": [
+        "Are you running containers today, VMs, or both? Who will operate the platform?"
+      ],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "OCP-002",
+      "name": "Minimum cluster shape",
+      "category": "openshift",
+      "rule_type": "validation",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "openshift cluster in design",
+      "then": "3 control plane nodes + >= 2 workers (prod: >= 3 workers so one can fail). Compact 3-node cluster only for non-prod or edge.",
+      "bom_impact": [
+        "NTT-OCP-NODE-CP",
+        "NTT-OCP-NODE-WORKER"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "OCP-003",
+      "name": "Size control plane by worker count",
+      "category": "openshift",
+      "rule_type": "calculation",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "openshift cluster in design",
+      "then": "<= 24 workers: 4 vCPU / 16 GiB; <= 120: 8 / 32; <= 252: 16 / 64 per control plane node. Control plane disks must meet etcd latency (fsync p99 < 10 ms) -> performance storage tier.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": "Confirm against the Red Hat sizing table for the OpenShift version quoted."
+    },
+    {
+      "id": "OCP-004",
+      "name": "Dedicated infra nodes in production",
+      "category": "openshift",
+      "rule_type": "recommendation",
+      "severity": "warn",
+      "source_type": "vendor_constraint",
+      "when": "environment == prod",
+      "then": "Add 3 infra nodes for router, registry, monitoring and logging. Infra nodes running only platform components do not need OpenShift subscriptions, so this usually lowers cost.",
+      "bom_impact": [
+        "NTT-OCP-NODE-INFRA"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "OCP-005",
+      "name": "Subscription counting",
+      "category": "openshift",
+      "rule_type": "licensing",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "openshift customer-billable",
+      "then": "Virtualised workers: core-pair subscriptions = ceil(total worker vCPU / 4) (1 sub = 2 cores or 4 vCPUs). Bare-metal workers: socket-pair subscriptions per node (1-2 sockets, up to 64 cores). Control plane and pure infra nodes excluded.",
+      "bom_impact": [
+        "NTT-OCP-SUB-COREPAIR",
+        "NTT-OCP-SUB-BM-SOCKETPAIR"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": "Confirm with Red Hat terms for the edition (OCP, OPP, OKE) and current core cap."
+    },
+    {
+      "id": "OCP-006",
+      "name": "Compare bare-metal vs virtual subscription",
+      "category": "openshift",
+      "rule_type": "commercial",
+      "severity": "info",
+      "source_type": "engineering_calc",
+      "when": "workers could run either virtual or bare metal",
+      "then": "Calculate both. High-core bare-metal nodes on socket-pair subs are often cheaper than core-pair subs; show the crossover.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "OCP-007",
+      "name": "Size workers from requests, not limits",
+      "category": "openshift",
+      "rule_type": "calculation",
+      "severity": "block",
+      "source_type": "engineering_calc",
+      "when": "container workloads",
+      "then": "Need = sum(pod CPU/RAM requests x replicas). Allocatable per node = node - system_reserved (ocp_reserved_cpu, ocp_reserved_ram_pct) - daemonsets. Add N+1 node. Max pods per node default 250. If only limits are known, ask.",
+      "bom_impact": [],
+      "ask_if_missing": [
+        "What are the CPU/RAM requests and replica counts per service?"
+      ],
+      "params": [
+        "ocp_reserved_cpu",
+        "ocp_reserved_ram_pct"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "OCP-008",
+      "name": "Stateful apps need a storage class",
+      "category": "openshift",
+      "rule_type": "dependency",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "any PVC required",
+      "then": "Add vSphere CSI (on VMware) or OpenShift Data Foundation. ODF needs >= 3 storage nodes and its own subscription. RWX file needs ODF CephFS or NFS class.",
+      "bom_impact": [
+        "NTT-ODF-SUB",
+        "NTT-OCP-NODE-STORAGE",
+        "NTT-BLK-*"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "OCP-009",
+      "name": "Ingress, API, DNS and certificates",
+      "category": "openshift",
+      "rule_type": "dependency",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "openshift cluster in design",
+      "then": "Add load balancer VIPs for API and *.apps ingress, wildcard DNS record, API DNS record, and certificates. Public exposure triggers NET-002.",
+      "bom_impact": [
+        "NTT-NET-LB-L4",
+        "NTT-NET-DNS",
+        "NTT-SEC-CERT"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "OCP-010",
+      "name": "Image registry storage",
+      "category": "openshift",
+      "rule_type": "dependency",
+      "severity": "warn",
+      "source_type": "vendor_constraint",
+      "when": "openshift cluster in design",
+      "then": "Internal registry needs object or RWX storage (registry_storage_gib default). If Quay is required, add Quay subscription and its DB/storage.",
+      "bom_impact": [
+        "NTT-OBJ-STD"
+      ],
+      "ask_if_missing": [],
+      "params": [
+        "registry_storage_gib"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "OCP-011",
+      "name": "Logging and monitoring storage",
+      "category": "openshift",
+      "rule_type": "calculation",
+      "severity": "warn",
+      "source_type": "engineering_calc",
+      "when": "openshift cluster in design",
+      "then": "Storage = daily log GiB x retention days x replicas + metrics retention. Ask log volume; default ocp_log_gib_per_node_day.",
+      "bom_impact": [
+        "NTT-BLK-STD",
+        "NTT-OBJ-STD"
+      ],
+      "ask_if_missing": [],
+      "params": [
+        "ocp_log_gib_per_node_day"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "OCP-012",
+      "name": "Who runs the platform",
+      "category": "openshift",
+      "rule_type": "dependency",
+      "severity": "block",
+      "source_type": "ntt_catalog",
+      "when": "openshift cluster in design",
+      "then": "If NTT operates it, add managed OpenShift service per cluster plus upgrades (plan a minor upgrade every 12-18 months). If customer operates, record in RACI.",
+      "bom_impact": [
+        "NTT-MS-OCP-CLUSTER"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "OCP-013",
+      "name": "Air-gapped clusters",
+      "category": "openshift",
+      "rule_type": "dependency",
+      "severity": "warn",
+      "source_type": "vendor_constraint",
+      "when": "cluster.disconnected == true",
+      "then": "Add mirror registry, extra storage for release and operator images, and update process effort.",
+      "bom_impact": [
+        "NTT-OCP-MIRROR",
+        "NTT-BLK-STD"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "OCP-014",
+      "name": "Multi-cluster and security add-ons",
+      "category": "openshift",
+      "rule_type": "licensing",
+      "severity": "info",
+      "source_type": "vendor_constraint",
+      "when": "clusters >= 2 OR image scanning / policy compliance required",
+      "then": "Compare OpenShift Platform Plus (bundles ACM, ACS, Quay) against OCP + separate add-ons. Pick the cheaper complete option.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": "Confirm current bundle contents."
+    },
+    {
+      "id": "OCP-015",
+      "name": "Platform state backup",
+      "category": "openshift",
+      "rule_type": "dependency",
+      "severity": "block",
+      "source_type": "best_practice",
+      "when": "openshift cluster in design",
+      "then": "Back up etcd/cluster state separately from application namespaces and PVs.",
+      "bom_impact": [
+        "NTT-BKP-CV-LIC-*"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "OCV-001",
+      "name": "VMs on OpenShift need bare-metal workers",
+      "category": "openshift_virtualization",
+      "rule_type": "validation",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "platform == openshift_virtualization",
+      "then": "Workers hosting VMs must be bare metal. Nested virtualization on VMware is not for production.",
+      "bom_impact": [
+        "NTT-OCP-NODE-BM"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "OCV-002",
+      "name": "Live migration needs shared RWX block storage",
+      "category": "openshift_virtualization",
+      "rule_type": "validation",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "environment == prod AND platform == openshift_virtualization",
+      "then": "Use a storage class that supports RWX block (e.g. ODF RBD). Without it VMs cannot live-migrate, so node maintenance means downtime: block for T1/T2.",
+      "bom_impact": [
+        "NTT-ODF-SUB"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "OCV-003",
+      "name": "Guest OS must be on the supported list",
+      "category": "openshift_virtualization",
+      "rule_type": "validation",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "platform == openshift_virtualization",
+      "then": "Check each guest OS/version against the certified guest list. Unsupported guests stay on VMware or get upgraded.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "OCV-004",
+      "name": "Add per-VM virtualization overhead",
+      "category": "openshift_virtualization",
+      "rule_type": "calculation",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "platform == openshift_virtualization",
+      "then": "Node RAM need = sum over VMs of (guest RAM x 1.002 + 218 MiB + 8 MiB x vCPU) + node reserve. Do not size on guest RAM only.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": "Formula from Red Hat docs; confirm for the version quoted."
+    },
+    {
+      "id": "OCV-005",
+      "name": "Migration tooling and effort",
+      "category": "openshift_virtualization",
+      "rule_type": "dependency",
+      "severity": "warn",
+      "source_type": "vendor_constraint",
+      "when": "migration from VMware to openshift_virtualization",
+      "then": "Migration Toolkit for Virtualization is included; add migration services per VM, migration network bandwidth, and pilot waves.",
+      "bom_impact": [
+        "NTT-MIG-VM-*"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "OCV-006",
+      "name": "Pick the right subscription",
+      "category": "openshift_virtualization",
+      "rule_type": "licensing",
+      "severity": "warn",
+      "source_type": "vendor_constraint",
+      "when": "platform == openshift_virtualization",
+      "then": "VM-only estate: compare OpenShift Virtualization Engine (bare-metal, socket-based, VM workloads only) vs full OCP. If containers will also run, OCP or OPP.",
+      "bom_impact": [
+        "NTT-OVE-SUB-BM",
+        "NTT-OCP-SUB-BM-SOCKETPAIR"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": "Confirm guest RHEL entitlement inclusion before adding separate RHEL lines."
+    },
+    {
+      "id": "OCV-007",
+      "name": "Windows guests on OpenShift Virtualization",
+      "category": "openshift_virtualization",
+      "rule_type": "licensing",
+      "severity": "warn",
+      "source_type": "vendor_constraint",
+      "when": "windows guests on openshift_virtualization",
+      "then": "VMs can move across all worker nodes, so licence Windows Server Datacenter on all physical cores of every node they can run on, or pin to a labelled node group.",
+      "bom_impact": [
+        "NTT-LIC-WIN-DC-CORE"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "OCV-008",
+      "name": "Secondary networks for existing VLANs and IPs",
+      "category": "openshift_virtualization",
+      "rule_type": "dependency",
+      "severity": "warn",
+      "source_type": "vendor_constraint",
+      "when": "VM must keep L2 / existing IP",
+      "then": "Add secondary network design (NMState, Multus/localnet), extra NICs on nodes, switch trunking.",
+      "bom_impact": [
+        "NTT-PS-NETDESIGN"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "OCV-009",
+      "name": "Backup support must be confirmed",
+      "category": "openshift_virtualization",
+      "rule_type": "validation",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "platform == openshift_virtualization",
+      "then": "Confirm Commvault (or OADP) supports VM backup on the OpenShift version. If not supported, block quote_ready.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": "Check Commvault compatibility matrix for the exact version."
+    },
+    {
+      "id": "OCV-010",
+      "name": "Compare platforms on full cost, not subscription price",
+      "category": "openshift_virtualization",
+      "rule_type": "commercial",
+      "severity": "warn",
+      "source_type": "engineering_calc",
+      "when": "VMware and OpenShift Virtualization both eligible",
+      "then": "Compare over the term: subscriptions, hardware, storage, backup, DR tooling, migration services, retraining, ops effort. Show both options.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "STO-001",
+      "name": "Split every VM disk by purpose",
+      "category": "storage",
+      "rule_type": "calculation",
+      "severity": "block",
+      "source_type": "configurable_default",
+      "when": "workload.type == vm",
+      "then": "Disks: OS, app, data, logs, temp. Default OS disk: Linux os_disk_linux_gib, Windows os_disk_windows_gib (Windows vendor minimum is 32 GB, which is not a production size). Temp disks: no backup, no replication.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [
+        "os_disk_linux_gib",
+        "os_disk_windows_gib"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "STO-002",
+      "name": "Choose tier on IOPS, throughput and latency together",
+      "category": "storage",
+      "rule_type": "calculation",
+      "severity": "block",
+      "source_type": "ntt_catalog",
+      "when": "disk in design",
+      "then": "Pick the cheapest tier meeting all three. If a single volume needs more IOPS than the tier allows per volume, move up a tier or stripe across volumes.",
+      "bom_impact": [
+        "NTT-BLK-PERF",
+        "NTT-BLK-STD",
+        "NTT-BLK-CAP"
+      ],
+      "ask_if_missing": [],
+      "params": [
+        "tier_table"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "STO-003",
+      "name": "Databases need performance inputs",
+      "category": "storage",
+      "rule_type": "gate",
+      "severity": "warn",
+      "source_type": "best_practice",
+      "when": "workload.role in [database, sap_hana, analytics_engine] AND iops is null",
+      "then": "Ask IOPS, block size, read/write mix, throughput, latency. If unknown, default to Performance tier and mark as assumption.",
+      "bom_impact": [],
+      "ask_if_missing": [
+        "Peak IOPS and read/write mix?",
+        "Latency target for the DB?"
+      ],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "STO-004",
+      "name": "Keep provisioned, used, usable and raw separate",
+      "category": "storage",
+      "rule_type": "validation",
+      "severity": "block",
+      "source_type": "engineering_calc",
+      "when": "always",
+      "then": "Convert explicitly. If the catalog sells usable GiB, never add RAID/replication overhead again.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "STO-005",
+      "name": "vSAN raw from usable",
+      "category": "storage",
+      "rule_type": "calculation",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "dedicated vSAN cluster",
+      "then": "FTT=1 RAID-1 x2.0 (>= 3 hosts); FTT=1 RAID-5 x1.33 (>= 4 hosts); FTT=2 RAID-6 x1.5 (>= 6 hosts); FTT=2 RAID-1 x3.0 (>= 5 hosts). Then add vsan_slack_pct once.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [
+        "vsan_slack_pct"
+      ],
+      "verify_before_production": "vSAN ESA uses different layouts; confirm for the version."
+    },
+    {
+      "id": "STO-006",
+      "name": "Headroom is applied once and labelled",
+      "category": "storage",
+      "rule_type": "validation",
+      "severity": "warn",
+      "source_type": "engineering_calc",
+      "when": "always",
+      "then": "Growth, free-space and resilience reserves each get one labelled line in the calculation. Reject a design where the same reserve appears twice.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "STO-007",
+      "name": "No unproven data-reduction savings",
+      "category": "storage",
+      "rule_type": "validation",
+      "severity": "warn",
+      "source_type": "best_practice",
+      "when": "dedupe/compression/thin-provisioning ratio applied",
+      "then": "Only use a ratio with measured evidence from the source array. Default 1:1.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "STO-008",
+      "name": "Snapshots are not backups",
+      "category": "storage",
+      "rule_type": "calculation",
+      "severity": "info",
+      "source_type": "configurable_default",
+      "when": "snapshot policy defined",
+      "then": "Add snapshot reserve snapshot_reserve_pct of the protected volume. Max snapshot age snapshot_max_hours. Backup rules still apply.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [
+        "snapshot_reserve_pct",
+        "snapshot_max_hours"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "STO-009",
+      "name": "Shared disks need a supporting storage class",
+      "category": "storage",
+      "rule_type": "validation",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "Windows failover cluster or Oracle RAC or any multi-writer disk",
+      "then": "Select a storage class that supports clustered/multi-writer disks. Block otherwise and offer an alternative (e.g. app-level replication).",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "STO-010",
+      "name": "Encryption at rest needs a key provider",
+      "category": "storage",
+      "rule_type": "dependency",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "encryption_at_rest == true",
+      "then": "Use an encrypted storage class and add a key management dependency (native key provider or external KMS/HSM per SEC-008).",
+      "bom_impact": [
+        "NTT-SEC-KMS"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "STO-011",
+      "name": "Object storage sizing and lifecycle",
+      "category": "storage",
+      "rule_type": "calculation",
+      "severity": "warn",
+      "source_type": "engineering_calc",
+      "when": "object storage in design",
+      "then": "Size = current + monthly_growth x months to next review. If access frequency is known, move cold data to archive tier after N days; show BoM delta.",
+      "bom_impact": [
+        "NTT-OBJ-STD",
+        "NTT-OBJ-ARCH"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "STO-012",
+      "name": "File shares",
+      "category": "storage",
+      "rule_type": "dependency",
+      "severity": "warn",
+      "source_type": "vendor_constraint",
+      "when": "file storage in design",
+      "then": "NFS or SMB SKU by capacity and throughput. SMB requires AD integration (SEC-007).",
+      "bom_impact": [
+        "NTT-FILE-NFS",
+        "NTT-FILE-SMB"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "STO-013",
+      "name": "Growth per resource, not one blanket %",
+      "category": "storage",
+      "rule_type": "calculation",
+      "severity": "warn",
+      "source_type": "engineering_calc",
+      "when": "always",
+      "then": "Forecast compute, primary storage, backup and network separately from the customer's own growth drivers. For consumption services buy for storage_buy_ahead_months, not the full term.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [
+        "storage_buy_ahead_months"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "NET-001",
+      "name": "IP plan before build",
+      "category": "network",
+      "rule_type": "gate",
+      "severity": "block",
+      "source_type": "best_practice",
+      "when": "always",
+      "then": "Ask customer's existing CIDR ranges. Tenant ranges must not overlap with on-prem, partners, or other clouds that will connect.",
+      "bom_impact": [],
+      "ask_if_missing": [
+        "Which IP ranges are used on-prem and in any other cloud you connect to?"
+      ],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "NET-002",
+      "name": "Internet-facing means a full perimeter",
+      "category": "network",
+      "rule_type": "dependency",
+      "severity": "block",
+      "source_type": "best_practice",
+      "when": "any workload.internet_facing == true",
+      "then": "Add internet bandwidth, public IPs, perimeter firewall (SEC-001), WAF for HTTP(S) (SEC-004), DDoS for T1 (SEC-005).",
+      "bom_impact": [
+        "NTT-NET-INET-MBPS",
+        "NTT-NET-PIP",
+        "NTT-SEC-FW-*",
+        "NTT-SEC-WAF",
+        "NTT-SEC-DDOS"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "NET-003",
+      "name": "Count public IPs properly",
+      "category": "network",
+      "rule_type": "calculation",
+      "severity": "warn",
+      "source_type": "engineering_calc",
+      "when": "public IPs needed",
+      "then": "Public IPs = published services + NAT egress IPs + VPN endpoints + DR equivalents + spare (public_ip_spare).",
+      "bom_impact": [
+        "NTT-NET-PIP"
+      ],
+      "ask_if_missing": [],
+      "params": [
+        "public_ip_spare"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "NET-004",
+      "name": "Size internet bandwidth on peak, not average",
+      "category": "network",
+      "rule_type": "calculation",
+      "severity": "warn",
+      "source_type": "engineering_calc",
+      "when": "internet bandwidth in design",
+      "then": "Mbps = peak concurrent users x kbps_per_user / 1000 + outbound content + inbound uploads. State whether committed or burstable.",
+      "bom_impact": [],
+      "ask_if_missing": [
+        "Peak concurrent users? Any large downloads or uploads?"
+      ],
+      "params": [
+        "kbps_per_user"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "NET-005",
+      "name": "Private connectivity needs both ends",
+      "category": "network",
+      "rule_type": "dependency",
+      "severity": "block",
+      "source_type": "ntt_catalog",
+      "when": "private WAN / MPLS / dedicated link / cross-connect required",
+      "then": "Add NTT port/cross-connect SKU, BGP config, and record customer router and carrier as customer-supplied. T1: two links on diverse carriers and diverse paths.",
+      "bom_impact": [
+        "NTT-NET-XCONN",
+        "NTT-NET-MPLS-PORT"
+      ],
+      "ask_if_missing": [
+        "Which carrier? Single or dual links? Who provides the customer-side router?"
+      ],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "NET-006",
+      "name": "VPN throughput limited by the device",
+      "category": "network",
+      "rule_type": "validation",
+      "severity": "warn",
+      "source_type": "vendor_constraint",
+      "when": "site-to-site VPN in design",
+      "then": "Requires firewall or VPN gateway. Check IPsec throughput of the chosen model (lower than plain firewall throughput) against need. Customer endpoint IP and device recorded.",
+      "bom_impact": [
+        "NTT-NET-VPN"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "NET-007",
+      "name": "Segment by tier",
+      "category": "network",
+      "rule_type": "dependency",
+      "severity": "warn",
+      "source_type": "best_practice",
+      "when": "always",
+      "then": "Separate segments for web, app, DB, management and backup. If compliance (PCI, RBI) requires east-west control, add distributed firewall (VMware) or NetworkPolicy/egress controls (OpenShift).",
+      "bom_impact": [
+        "NTT-VMW-ADDON-DFW"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "NET-008",
+      "name": "Load balancer for any multi-instance service",
+      "category": "network",
+      "rule_type": "dependency",
+      "severity": "block",
+      "source_type": "best_practice",
+      "when": "service instances >= 2",
+      "then": "Add L4 or L7 load balancer, in HA pair for prod. SSL offload needs certificates (SEC-012).",
+      "bom_impact": [
+        "NTT-NET-LB-L4",
+        "NTT-NET-LB-L7",
+        "NTT-SEC-CERT"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "NET-009",
+      "name": "DNS and GSLB",
+      "category": "network",
+      "rule_type": "dependency",
+      "severity": "warn",
+      "source_type": "best_practice",
+      "when": "always",
+      "then": "Internal and external DNS zones. Active-active or fast-failover DC/DR adds GSLB.",
+      "bom_impact": [
+        "NTT-NET-DNS",
+        "NTT-NET-GSLB"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "NET-010",
+      "name": "Size each traffic type separately",
+      "category": "network",
+      "rule_type": "calculation",
+      "severity": "warn",
+      "source_type": "engineering_calc",
+      "when": "always",
+      "then": "Estimate user, app-to-DB, storage, backup, replication and migration traffic separately with bandwidth, latency and concurrency. Never size every link from internet bandwidth alone.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "NET-011",
+      "name": "Guaranteed vs burst",
+      "category": "network",
+      "rule_type": "validation",
+      "severity": "warn",
+      "source_type": "ntt_catalog",
+      "when": "always",
+      "then": "Compare committed bandwidth with need under the agreed failure condition. vNIC speed is not a service guarantee.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "NET-012",
+      "name": "Latency-sensitive tiers stay together",
+      "category": "network",
+      "rule_type": "validation",
+      "severity": "warn",
+      "source_type": "engineering_calc",
+      "when": "app and DB placed in different sites",
+      "then": "Flag. App-to-DB RTT should stay within app_db_max_rtt_ms unless the app is proven to tolerate it.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [
+        "app_db_max_rtt_ms"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "NET-013",
+      "name": "Two links are not automatically diverse",
+      "category": "network",
+      "rule_type": "validation",
+      "severity": "warn",
+      "source_type": "best_practice",
+      "when": "dual links claimed for resilience",
+      "then": "Require carrier confirmation of separate paths and entry points before counting them as independent.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "NET-014",
+      "name": "Data transfer charges",
+      "category": "network",
+      "rule_type": "commercial",
+      "severity": "warn",
+      "source_type": "ntt_catalog",
+      "when": "catalog meters egress or inter-site traffic",
+      "then": "Estimate monthly GB per flow and add metered lines. Never leave as free.",
+      "bom_impact": [
+        "NTT-NET-EGRESS-GB"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "NET-015",
+      "name": "SD-WAN for multi-site customers",
+      "category": "network",
+      "rule_type": "recommendation",
+      "severity": "info",
+      "source_type": "best_practice",
+      "when": "customer sites >= sdwan_site_threshold connecting to the DC",
+      "then": "Offer SD-WAN option alongside MPLS with cost comparison; requires hub appliance in DC.",
+      "bom_impact": [
+        "NTT-NET-SDWAN-HUB"
+      ],
+      "ask_if_missing": [],
+      "params": [
+        "sdwan_site_threshold"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "SEC-001",
+      "name": "A firewall pulls in its full dependency set",
+      "category": "security",
+      "rule_type": "dependency",
+      "severity": "block",
+      "source_type": "best_practice",
+      "when": "any firewall SKU selected",
+      "then": "Add: internet bandwidth (if perimeter), public IPs, threat-prevention/IPS/URL subscriptions, HA pair for prod, log forwarding to SIEM, central manager if >= 2 firewall pairs, and managed firewall service if NTT runs it.",
+      "bom_impact": [
+        "NTT-NET-INET-MBPS",
+        "NTT-NET-PIP",
+        "NTT-SEC-FW-SUB-TP",
+        "NTT-SEC-FW-MGR",
+        "NTT-SEC-SIEM-GB",
+        "NTT-MS-SEC-FW"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "SEC-002",
+      "name": "Shared vs dedicated firewall",
+      "category": "security",
+      "rule_type": "recommendation",
+      "severity": "warn",
+      "source_type": "ntt_catalog",
+      "when": "firewall required",
+      "then": "Use shared tenant firewall by default. Switch to dedicated (virtual or physical) when the customer mandates a vendor, a regulator demands it, throughput exceeds the shared tier, or the customer needs its own policy control.",
+      "bom_impact": [
+        "NTT-SEC-FW-SHARED",
+        "NTT-SEC-FW-VIRT-*",
+        "NTT-SEC-FW-PHY-*"
+      ],
+      "ask_if_missing": [
+        "Do you have a mandated firewall vendor (Palo Alto, Fortinet, Check Point)?",
+        "Do you need to manage the rules yourself?"
+      ],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "SEC-003",
+      "name": "Size firewalls on threat-prevention throughput",
+      "category": "security",
+      "rule_type": "calculation",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "dedicated firewall",
+      "then": "Use the datasheet threat-prevention (all features on) throughput, which is well below raw firewall throughput. Add firewall_throughput_headroom_pct. Check VPN throughput separately.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [
+        "firewall_throughput_headroom_pct"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "SEC-004",
+      "name": "WAF for public web apps",
+      "category": "security",
+      "rule_type": "dependency",
+      "severity": "block",
+      "source_type": "best_practice",
+      "when": "internet_facing HTTP(S) AND (handles PII OR payments OR criticality in [T1,T2])",
+      "then": "Add WAF with certificates. Bot protection optional line.",
+      "bom_impact": [
+        "NTT-SEC-WAF",
+        "NTT-SEC-CERT"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "SEC-005",
+      "name": "DDoS protection for T1 internet services",
+      "category": "security",
+      "rule_type": "dependency",
+      "severity": "warn",
+      "source_type": "best_practice",
+      "when": "internet_facing AND criticality == T1",
+      "then": "Add DDoS protection service.",
+      "bom_impact": [
+        "NTT-SEC-DDOS"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "SEC-006",
+      "name": "No direct admin access from the internet",
+      "category": "security",
+      "rule_type": "validation",
+      "severity": "block",
+      "source_type": "best_practice",
+      "when": "always",
+      "then": "Admin access through VPN plus bastion or PAM only. Add PAM if the customer's policy or regulator requires session recording.",
+      "bom_impact": [
+        "NTT-VM-G2x8",
+        "NTT-SEC-PAM"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "SEC-007",
+      "name": "Identity services",
+      "category": "security",
+      "rule_type": "dependency",
+      "severity": "block",
+      "source_type": "best_practice",
+      "when": "Windows VMs OR SMB shares OR SSO required",
+      "then": "Either extend customer AD over private link (record dependency) or deploy 2 domain controllers per site with anti-affinity.",
+      "bom_impact": [
+        "NTT-VM-G2x8",
+        "NTT-LIC-WIN-*"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "SEC-008",
+      "name": "Key management",
+      "category": "security",
+      "rule_type": "dependency",
+      "severity": "block",
+      "source_type": "best_practice",
+      "when": "encryption with customer-managed keys OR regulator requires HSM",
+      "then": "Customer-managed keys -> KMS service. FIPS 140-2/3 Level 3 or regulator mandate -> dedicated HSM, in HA, at both sites if DR.",
+      "bom_impact": [
+        "NTT-SEC-KMS",
+        "NTT-SEC-HSM"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "SEC-009",
+      "name": "Log retention and SIEM sizing",
+      "category": "security",
+      "rule_type": "calculation",
+      "severity": "warn",
+      "source_type": "engineering_calc",
+      "when": "always",
+      "then": "Log GB/day = EPS x avg_event_bytes x 86400 / 1e9. Hot storage for log_hot_days, archive for compliance period. PCI DSS: keep 12 months, last 3 months immediately available.",
+      "bom_impact": [
+        "NTT-SEC-SIEM-GB",
+        "NTT-OBJ-ARCH"
+      ],
+      "ask_if_missing": [],
+      "params": [
+        "log_hot_days",
+        "avg_event_bytes"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "SEC-010",
+      "name": "Endpoint protection and vulnerability scanning",
+      "category": "security",
+      "rule_type": "dependency",
+      "severity": "warn",
+      "source_type": "ntt_catalog",
+      "when": "managed by NTT OR compliance in scope",
+      "then": "Add EDR agent and vulnerability scanning per VM/node.",
+      "bom_impact": [
+        "NTT-SEC-EDR",
+        "NTT-SEC-VULN"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "SEC-011",
+      "name": "Compliance packs add controls",
+      "category": "security",
+      "rule_type": "dependency",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "compliance includes PCI-DSS, ISO 27001, RBI, SEBI, HIPAA, GDPR, DPDP",
+      "then": "PCI: segmentation, FIM, quarterly ASV scans, 12-month logs. RBI payment data: store in India. GDPR: EU region or approved transfer mechanism. Apply the matching control pack and its SKUs.",
+      "bom_impact": [
+        "NTT-SEC-PACK-*"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "SEC-012",
+      "name": "Certificates are counted and owned",
+      "category": "security",
+      "rule_type": "dependency",
+      "severity": "warn",
+      "source_type": "best_practice",
+      "when": "any TLS endpoint",
+      "then": "Count certificates (LB, WAF, OpenShift ingress/API, VPN). Record who issues and renews.",
+      "bom_impact": [
+        "NTT-SEC-CERT"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "SEC-013",
+      "name": "Residency covers everything, not just prod",
+      "category": "security",
+      "rule_type": "validation",
+      "severity": "block",
+      "source_type": "best_practice",
+      "when": "data_residency set",
+      "then": "Apply to production, backups, backup copies, DR, logs, monitoring data and remote support access. Block any SKU in a non-compliant location.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "DR-001",
+      "name": "Choose the method from RPO",
+      "category": "disaster_recovery",
+      "rule_type": "calculation",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "dr_required == true",
+      "then": "RPO 0 -> synchronous replication or stretched cluster (sites within ~5 ms RTT). RPO <= 15 min -> async replication (vSphere Replication minimum RPO 5 min; journal-based tools go to seconds) or DB-native replication. RPO >= 24 h -> backup copy to DR site.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [
+        "sync_max_rtt_ms"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "DR-002",
+      "name": "Choose the recovery style from RTO",
+      "category": "disaster_recovery",
+      "rule_type": "calculation",
+      "severity": "block",
+      "source_type": "engineering_calc",
+      "when": "dr_required == true",
+      "then": "RTO <= 1 h -> warm standby with orchestration and pre-provisioned capacity. 1-24 h -> pilot light (replicated data, capacity on demand). > 24 h -> restore from backup.",
+      "bom_impact": [
+        "NTT-DR-ORCH",
+        "NTT-DR-REPL-VM"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "DR-003",
+      "name": "Tier DR by criticality",
+      "category": "disaster_recovery",
+      "rule_type": "recommendation",
+      "severity": "warn",
+      "source_type": "best_practice",
+      "when": "dr_required == true AND all workloads given same DR tier",
+      "then": "Propose separate DR tiers by business criticality, with owner-approved priorities. Show BoM delta.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "DR-004",
+      "name": "DR compute capacity",
+      "category": "disaster_recovery",
+      "rule_type": "calculation",
+      "severity": "block",
+      "source_type": "engineering_calc",
+      "when": "dr_required == true",
+      "then": "DR capacity = protected workloads x dr_capacity_pct. If the customer accepts shutting non-prod during a disaster, non-prod at the DR site can be reused; show both options.",
+      "bom_impact": [
+        "NTT-VM-*",
+        "NTT-DH-*"
+      ],
+      "ask_if_missing": [],
+      "params": [
+        "dr_capacity_pct"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "DR-005",
+      "name": "DR storage",
+      "category": "disaster_recovery",
+      "rule_type": "calculation",
+      "severity": "block",
+      "source_type": "engineering_calc",
+      "when": "dr_required == true",
+      "then": "DR storage = replicated usable + point-in-time journal (dr_journal_pct) + test-failover clones.",
+      "bom_impact": [
+        "NTT-BLK-*"
+      ],
+      "ask_if_missing": [],
+      "params": [
+        "dr_journal_pct"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "DR-006",
+      "name": "Replication bandwidth from the busy window",
+      "category": "disaster_recovery",
+      "rule_type": "calculation",
+      "severity": "block",
+      "source_type": "engineering_calc",
+      "when": "dr_required == true AND replication used",
+      "then": "Gbps = busy_interval_change_GB x 8 / interval_seconds / usable_link_fraction. Daily change-rate shortcuts are labelled as approximation.",
+      "bom_impact": [
+        "NTT-NET-DCI"
+      ],
+      "ask_if_missing": [
+        "How much data changes in the busiest hour?",
+        "What else shares the DC-DR link?"
+      ],
+      "params": [
+        "usable_link_fraction"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "DR-007",
+      "name": "Seeding and catch-up",
+      "category": "disaster_recovery",
+      "rule_type": "calculation",
+      "severity": "warn",
+      "source_type": "engineering_calc",
+      "when": "replication used",
+      "then": "Seed days = initial TB x 8000 / (Gbps x 86400 x usable_link_fraction). If > max_seed_days, propose offline seeding or temporary bandwidth. Separately check that a backlog from max_wan_outage_hours clears within target.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [
+        "max_seed_days",
+        "max_wan_outage_hours"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "DR-008",
+      "name": "DR network design",
+      "category": "disaster_recovery",
+      "rule_type": "dependency",
+      "severity": "block",
+      "source_type": "best_practice",
+      "when": "dr_required == true",
+      "then": "Decide IP preservation (stretched network) or re-IP. Add DR internet, public IPs, firewall policy replica, DNS/GSLB changes, partner allowlist updates.",
+      "bom_impact": [
+        "NTT-NET-INET-MBPS",
+        "NTT-NET-PIP",
+        "NTT-SEC-FW-*",
+        "NTT-NET-GSLB"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "DR-009",
+      "name": "DR licensing",
+      "category": "disaster_recovery",
+      "rule_type": "licensing",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "dr_required == true",
+      "then": "Add replication/orchestration licence per protected VM. Check whether DB and OS licences at DR are covered by DR rights (e.g. SQL Server passive DR with SA) or need full licences (Oracle Data Guard standby).",
+      "bom_impact": [
+        "NTT-DR-REPL-VM",
+        "NTT-DR-ORCH"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "DR-010",
+      "name": "Database-native replication for low RPO databases",
+      "category": "disaster_recovery",
+      "rule_type": "recommendation",
+      "severity": "warn",
+      "source_type": "best_practice",
+      "when": "database AND rpo_minutes <= 15",
+      "then": "Prefer Data Guard, SQL Always On, PostgreSQL streaming or HANA System Replication over VM replication for consistency. Add its licensing.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "DR-011",
+      "name": "Recovery order and dependencies",
+      "category": "disaster_recovery",
+      "rule_type": "dependency",
+      "severity": "block",
+      "source_type": "best_practice",
+      "when": "dr_required == true",
+      "then": "Recover identity, DNS, KMS, backup server and management first. These must exist at the DR site.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "DR-012",
+      "name": "Failback is part of the design",
+      "category": "disaster_recovery",
+      "rule_type": "dependency",
+      "severity": "warn",
+      "source_type": "best_practice",
+      "when": "dr_required == true",
+      "then": "Include reverse replication capacity and failback runbook in services scope.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "DR-013",
+      "name": "DR is not validated until tested",
+      "category": "disaster_recovery",
+      "rule_type": "gate",
+      "severity": "block",
+      "source_type": "best_practice",
+      "when": "dr_required == true",
+      "then": "Add DR test service at dr_tests_per_year. Do not mark DR validated without test evidence.",
+      "bom_impact": [
+        "NTT-DR-TEST"
+      ],
+      "ask_if_missing": [],
+      "params": [
+        "dr_tests_per_year"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "BKP-001",
+      "name": "Backup is default for prod",
+      "category": "backup",
+      "rule_type": "dependency",
+      "severity": "block",
+      "source_type": "best_practice",
+      "when": "environment == prod",
+      "then": "Every prod VM, DB and PV gets backup. Non-prod is opt-in with nonprod_backup_days retention.",
+      "bom_impact": [
+        "NTT-BKP-CV-LIC-*",
+        "NTT-BKP-STORE-PRI"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "BKP-002",
+      "name": "Backup frequency must meet RPO",
+      "category": "backup",
+      "rule_type": "validation",
+      "severity": "block",
+      "source_type": "engineering_calc",
+      "when": "backup is the chosen RPO control",
+      "then": "Daily backup cannot meet RPO < 24 h. For DBs, schedule log backups at <= RPO. Otherwise move to replication (DR-001).",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "BKP-003",
+      "name": "Licence, front-end data and back-end storage are three separate numbers",
+      "category": "backup",
+      "rule_type": "licensing",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "backup in design",
+      "then": "Licence qty by the catalog metric (FET, per VM, per socket, or per node). FET = largest full backup of protected used data. Back-end storage is calculated separately (BKP-004).",
+      "bom_impact": [
+        "NTT-BKP-CV-LIC-FET",
+        "NTT-BKP-CV-LIC-VM"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": "Confirm Commvault licence metric and minimums in the NTT agreement."
+    },
+    {
+      "id": "BKP-004",
+      "name": "Back-end storage from retention and change rate",
+      "category": "backup",
+      "rule_type": "calculation",
+      "severity": "block",
+      "source_type": "engineering_calc",
+      "when": "backup in design",
+      "then": "Per copy: (full_TB x fulls_retained + full_TB x daily_change_pct x incrementals_retained) / reduction_ratio. Use reduction_ratio_default unless measured. Use 1:1 for compressed/encrypted data and media files.",
+      "bom_impact": [
+        "NTT-BKP-STORE-PRI",
+        "NTT-BKP-STORE-SEC"
+      ],
+      "ask_if_missing": [
+        "Retention for daily, weekly, monthly and yearly copies?",
+        "What kind of data: DB, files, images, video?"
+      ],
+      "params": [
+        "daily_change_pct",
+        "reduction_ratio_default"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "BKP-005",
+      "name": "Second copy for T1/T2",
+      "category": "backup",
+      "rule_type": "dependency",
+      "severity": "warn",
+      "source_type": "best_practice",
+      "when": "criticality in [T1,T2]",
+      "then": "Add an off-site copy (DR site or object storage), inside residency rules.",
+      "bom_impact": [
+        "NTT-BKP-STORE-SEC"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "BKP-006",
+      "name": "Immutability for ransomware protection",
+      "category": "backup",
+      "rule_type": "dependency",
+      "severity": "warn",
+      "source_type": "best_practice",
+      "when": "ransomware protection required OR regulator demands",
+      "then": "Add immutable (WORM) storage. Capacity grows because blocks are held until lock expires; add immutability_overhead_pct and explain the cost.",
+      "bom_impact": [
+        "NTT-BKP-STORE-IMM"
+      ],
+      "ask_if_missing": [],
+      "params": [
+        "immutability_overhead_pct"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "BKP-007",
+      "name": "Long retention goes to cheap storage",
+      "category": "backup",
+      "rule_type": "recommendation",
+      "severity": "warn",
+      "source_type": "engineering_calc",
+      "when": "retention > long_retention_days",
+      "then": "Move monthly/yearly copies to archive tier. Ask how often old data is restored.",
+      "bom_impact": [
+        "NTT-BKP-STORE-ARCH"
+      ],
+      "ask_if_missing": [],
+      "params": [
+        "long_retention_days"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "BKP-008",
+      "name": "MediaAgent and dedupe database sizing",
+      "category": "backup",
+      "rule_type": "calculation",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "dedicated backup infrastructure",
+      "then": "Count MediaAgents from back-end TB and throughput using the vendor sizing table; DDB and index on SSD; HA pair for T1.",
+      "bom_impact": [
+        "NTT-BKP-MA"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": "Use Commvault's current hardware specification table."
+    },
+    {
+      "id": "BKP-009",
+      "name": "Backup window throughput",
+      "category": "backup",
+      "rule_type": "calculation",
+      "severity": "warn",
+      "source_type": "engineering_calc",
+      "when": "backup in design",
+      "then": "Required MB/s = data per job / window seconds. Check MediaAgent, storage and network can carry it; adjust concurrency or synthetic fulls.",
+      "bom_impact": [],
+      "ask_if_missing": [
+        "What is the backup window?"
+      ],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "BKP-010",
+      "name": "Restore time must fit RTO",
+      "category": "backup",
+      "rule_type": "validation",
+      "severity": "block",
+      "source_type": "engineering_calc",
+      "when": "backup is part of RTO plan",
+      "then": "Restore hours = data to restore / restore_throughput + app recovery time. If > RTO, propose live mount/instant recovery or replication and add their lines.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [
+        "restore_throughput_tb_per_hour"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "BKP-011",
+      "name": "Application-aware backups",
+      "category": "backup",
+      "rule_type": "dependency",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "database or SAP in design",
+      "then": "Use app-aware agents: SQL, Oracle RMAN, PostgreSQL, SAP HANA via certified backint. Add agent licences if the metric doesn't include them. Job success is not proof of consistency.",
+      "bom_impact": [
+        "NTT-BKP-CV-AGENT-*"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "BKP-012",
+      "name": "Restore tests are scheduled",
+      "category": "backup",
+      "rule_type": "dependency",
+      "severity": "warn",
+      "source_type": "configurable_default",
+      "when": "backup in design",
+      "then": "Add restore test service restore_tests_per_year.",
+      "bom_impact": [
+        "NTT-BKP-TEST"
+      ],
+      "ask_if_missing": [],
+      "params": [
+        "restore_tests_per_year"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "DB-001",
+      "name": "Choose the DB deployment model",
+      "category": "database",
+      "rule_type": "recommendation",
+      "severity": "warn",
+      "source_type": "ntt_catalog",
+      "when": "database in design",
+      "then": "Compare: self-managed on VM, operator on OpenShift, or NTT managed DB service (if in catalog). Show ops effort and cost for each.",
+      "bom_impact": [
+        "NTT-DB-*-MGD",
+        "NTT-MS-DB"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "DB-002",
+      "name": "Sizing inputs required",
+      "category": "database",
+      "rule_type": "gate",
+      "severity": "warn",
+      "source_type": "best_practice",
+      "when": "database in design",
+      "then": "Ask data size, growth, peak TPS/QPS, IOPS, connections, read/write mix. Missing inputs -> scenarios (GOV-009).",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "DB-003",
+      "name": "HA for production databases",
+      "category": "database",
+      "rule_type": "dependency",
+      "severity": "block",
+      "source_type": "best_practice",
+      "when": "database AND environment == prod AND criticality in [T1,T2]",
+      "then": "Primary + standby on separate hosts (CMP-012). T1 adds a DR replica.",
+      "bom_impact": [
+        "NTT-VM-*"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "DB-004",
+      "name": "Separate DB volumes",
+      "category": "database",
+      "rule_type": "calculation",
+      "severity": "warn",
+      "source_type": "best_practice",
+      "when": "database in design",
+      "then": "Data, logs, temp and backup staging on separate volumes. Logs and data on Performance tier.",
+      "bom_impact": [
+        "NTT-BLK-PERF"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "DB-005",
+      "name": "Read replicas when reads dominate",
+      "category": "database",
+      "rule_type": "recommendation",
+      "severity": "info",
+      "source_type": "engineering_calc",
+      "when": "read_write_ratio > read_replica_threshold OR reporting runs on OLTP",
+      "then": "Add read replica(s) and show cost.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [
+        "read_replica_threshold"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "DB-006",
+      "name": "End-of-life engine check",
+      "category": "database",
+      "rule_type": "validation",
+      "severity": "warn",
+      "source_type": "vendor_constraint",
+      "when": "database in design",
+      "then": "Flag past-EOL versions and quote upgrade or extended support: MySQL 5.7 (Oct 2023), MySQL 8.0 (Apr 2026), PostgreSQL 12 (Nov 2024) and 13 (Nov 2025), SQL Server 2014 (Jul 2024) and 2016 (Jul 2026). Oracle 19c premier support runs to end 2029.",
+      "bom_impact": [
+        "NTT-PS-DBUPGRADE"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "DB-007",
+      "name": "MongoDB topology and licence",
+      "category": "database",
+      "rule_type": "validation",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "engine == mongodb",
+      "then": "Replica set with >= 3 members on separate hosts. Ask Community vs Enterprise Advanced; Enterprise is customer licence or catalog SKU.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "DB-008",
+      "name": "Search clusters",
+      "category": "database",
+      "rule_type": "validation",
+      "severity": "warn",
+      "source_type": "vendor_constraint",
+      "when": "engine in [elasticsearch, opensearch]",
+      "then": "3 dedicated master-eligible nodes for prod; data nodes sized on shard size and heap <= 50% of RAM (max ~31 GB heap). Ask Elastic licence vs OpenSearch.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "DB-009",
+      "name": "Open-source DB support",
+      "category": "database",
+      "rule_type": "commercial",
+      "severity": "info",
+      "source_type": "best_practice",
+      "when": "engine in [postgresql, mysql, mariadb] AND environment == prod",
+      "then": "Ask who provides DB support (customer, NTT managed DB, or vendor subscription). Add the matching line.",
+      "bom_impact": [
+        "NTT-MS-DB"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "ORA-001",
+      "name": "Oracle on VMware or KVM is soft partitioning",
+      "category": "oracle",
+      "rule_type": "licensing",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "engine == oracle AND hypervisor in [vmware, openshift_virtualization]",
+      "then": "Oracle requires licensing every physical core of every host the VM can run on. Put Oracle on a dedicated, isolated cluster and size it small and dense. Host affinity rules are not accepted by Oracle as a limit.",
+      "bom_impact": [
+        "NTT-DH-ORA"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": "Contractual position varies; record the customer's Oracle agreement and any negotiated terms."
+    },
+    {
+      "id": "ORA-002",
+      "name": "Processor licence count",
+      "category": "oracle",
+      "rule_type": "licensing",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "engine == oracle AND edition == EE",
+      "then": "Processor licences = physical cores x core factor (0.5 for Intel/AMD x86).",
+      "bom_impact": [
+        "NTT-LIC-BYOL-RECORD"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "ORA-003",
+      "name": "Standard Edition 2 limits",
+      "category": "oracle",
+      "rule_type": "validation",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "edition == SE2",
+      "then": "Only on servers with max 2 sockets; DB limited to 16 CPU threads. Block larger hosts.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "ORA-004",
+      "name": "Options cost the same processor count",
+      "category": "oracle",
+      "rule_type": "licensing",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "engine == oracle",
+      "then": "Each option used (RAC, Partitioning, Advanced Security for TDE, Diagnostics/Tuning packs, Active Data Guard) needs licences on the same processor count. Encryption requirement on Oracle triggers Advanced Security.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "ORA-005",
+      "name": "Standby databases need full licences",
+      "category": "oracle",
+      "rule_type": "licensing",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "Data Guard standby in design",
+      "then": "Licence the standby the same as the primary. The 10-day failover rule does not cover a Data Guard standby.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "ORA-006",
+      "name": "BYOL evidence",
+      "category": "oracle",
+      "rule_type": "commercial",
+      "severity": "block",
+      "source_type": "best_practice",
+      "when": "engine == oracle",
+      "then": "Record licence entitlement and support status. NTT does not resell Oracle unless the catalog says so.",
+      "bom_impact": [
+        "NTT-LIC-BYOL-RECORD"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "ORA-007",
+      "name": "Offer cost-reduction alternatives",
+      "category": "oracle",
+      "rule_type": "recommendation",
+      "severity": "info",
+      "source_type": "best_practice",
+      "when": "engine == oracle AND licence cost is a concern",
+      "then": "Options to discuss: consolidate onto fewer, higher-clock cores; move SE2-eligible DBs; hard-partitioned platforms Oracle recognises; replatform to PostgreSQL for suitable apps. Show impact, not promises.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "LIC-001",
+      "name": "Windows Server Standard vs Datacenter",
+      "category": "licensing_os_db",
+      "rule_type": "licensing",
+      "severity": "warn",
+      "source_type": "vendor_constraint",
+      "when": "windows VMs on dedicated hosts or BYOL",
+      "then": "Core licensing, minimum 8 cores per CPU and 16 per host. Standard covers 2 VMs per full licensing of the host's cores; Datacenter covers unlimited VMs. Calculate the VM count per host where Datacenter becomes cheaper.",
+      "bom_impact": [
+        "NTT-LIC-WIN-STD-CORE",
+        "NTT-LIC-WIN-DC-CORE"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "LIC-002",
+      "name": "Windows on shared NTT infrastructure",
+      "category": "licensing_os_db",
+      "rule_type": "licensing",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "windows VMs on shared platform",
+      "then": "Default: provider licence (SPLA) per catalog metric. BYOL only if the customer has Software Assurance or subscription licences under Microsoft's Flexible Virtualization Benefit; otherwise dedicated hosts.",
+      "bom_impact": [
+        "NTT-LIC-WIN-SPLA"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": "Confirm NTT's SPLA metric and current Microsoft product terms."
+    },
+    {
+      "id": "LIC-003",
+      "name": "SQL Server licensing",
+      "category": "licensing_os_db",
+      "rule_type": "licensing",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "engine == sqlserver",
+      "then": "Per core, minimum 4 cores per VM. Standard limited to lesser of 4 sockets or 24 cores and 128 GB buffer pool; above that, Enterprise. Prefer fewer, larger SQL VMs.",
+      "bom_impact": [
+        "NTT-LIC-SQL-STD-CORE",
+        "NTT-LIC-SQL-ENT-CORE"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "LIC-004",
+      "name": "SQL Server BYOL and passive replicas",
+      "category": "licensing_os_db",
+      "rule_type": "licensing",
+      "severity": "warn",
+      "source_type": "vendor_constraint",
+      "when": "engine == sqlserver AND BYOL",
+      "then": "Shared infra BYOL needs License Mobility through SA. With SA, a passive HA replica and a passive DR replica need no extra licence.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "LIC-005",
+      "name": "RHEL subscriptions",
+      "category": "licensing_os_db",
+      "rule_type": "licensing",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "RHEL guests",
+      "then": "Provider RHEL (per catalog metric) or customer subscriptions via Red Hat Cloud Access. SAP workloads need RHEL for SAP Solutions. Many RHEL VMs on dedicated hosts: compare virtual datacenter subscriptions.",
+      "bom_impact": [
+        "NTT-LIC-RHEL-VM",
+        "NTT-LIC-RHEL-SAP",
+        "NTT-LIC-RHEL-VDC"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "LIC-006",
+      "name": "Never infer licence rights from technical support",
+      "category": "licensing_os_db",
+      "rule_type": "gate",
+      "severity": "block",
+      "source_type": "best_practice",
+      "when": "any licence decision",
+      "then": "Licence quantity and rights come only from the approved commercial data. 'It runs' does not mean 'it is licensed'.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "SAP-001",
+      "name": "HANA only on certified infrastructure",
+      "category": "sap",
+      "rule_type": "validation",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "workload == sap_hana",
+      "then": "Host and hypervisor must be in the SAP certified/supported directory, within the VM size limits for that vSphere version. OpenShift Virtualization: block unless an SAP note confirms support.",
+      "bom_impact": [
+        "NTT-SAP-HANA-*"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": "Check SAP certified hardware directory and current SAP notes for vSphere."
+    },
+    {
+      "id": "SAP-002",
+      "name": "HANA memory comes from a sizing report",
+      "category": "sap",
+      "rule_type": "gate",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "workload == sap_hana",
+      "then": "Use SAP Quick Sizer (greenfield) or the sizing report from the existing system (brownfield). Without it, state is indicative only.",
+      "bom_impact": [],
+      "ask_if_missing": [
+        "Can you share the Quick Sizer output or the HANA sizing report?"
+      ],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "SAP-003",
+      "name": "HANA VM rules",
+      "category": "sap",
+      "rule_type": "validation",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "workload == sap_hana AND virtualised",
+      "then": "100% CPU and memory reservation, no overcommit, NUMA-aligned, one HANA prod VM per socket boundary as per vendor guidance.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "SAP-004",
+      "name": "HANA storage layout",
+      "category": "sap",
+      "rule_type": "calculation",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "workload == sap_hana",
+      "then": "/hana/data ~ 1.2 x net data size; /hana/log = 0.5 x RAM if RAM <= 512 GB else 512 GB; /hana/shared = min(1 x RAM, 1 TB) for single node. Storage must pass HCMT KPIs -> Performance tier.",
+      "bom_impact": [
+        "NTT-BLK-PERF"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "SAP-005",
+      "name": "SAP high availability",
+      "category": "sap",
+      "rule_type": "dependency",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "sap AND environment == prod",
+      "then": "HANA System Replication (sync in-site, async to DR); ASCS/ERS cluster with Pacemaker; N+1 app servers.",
+      "bom_impact": [
+        "NTT-SAP-HANA-*",
+        "NTT-SAP-APP-*",
+        "NTT-LIC-RHEL-SAP"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "SAP-006",
+      "name": "Full landscape",
+      "category": "sap",
+      "rule_type": "gate",
+      "severity": "warn",
+      "source_type": "best_practice",
+      "when": "sap",
+      "then": "Ask for PRD, QAS, DEV (plus sandbox/training). QAS at sap_qas_pct of PRD unless used for performance testing.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [
+        "sap_qas_pct"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "SAP-007",
+      "name": "App servers sized in SAPS",
+      "category": "sap",
+      "rule_type": "calculation",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "sap",
+      "then": "App server vCPU from required SAPS / SAPS per vCPU of the host type (benchmark-based).",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [
+        "saps_per_vcpu"
+      ],
+      "verify_before_production": "Use the SAPS benchmark for the exact host CPU in the catalog."
+    },
+    {
+      "id": "SAP-008",
+      "name": "SAP OS",
+      "category": "sap",
+      "rule_type": "licensing",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "sap",
+      "then": "RHEL for SAP Solutions or SLES for SAP. Check OS/HANA version compatibility.",
+      "bom_impact": [
+        "NTT-LIC-RHEL-SAP"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "SAP-009",
+      "name": "HANA backup",
+      "category": "sap",
+      "rule_type": "dependency",
+      "severity": "block",
+      "source_type": "vendor_constraint",
+      "when": "sap_hana",
+      "then": "Certified backint agent; log backups every 15 minutes (HANA default) or per RPO.",
+      "bom_impact": [
+        "NTT-BKP-CV-AGENT-HANA"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "SAP-010",
+      "name": "SAP connectivity",
+      "category": "sap",
+      "rule_type": "dependency",
+      "severity": "warn",
+      "source_type": "best_practice",
+      "when": "sap",
+      "then": "SAProuter for SAP support, links to plants/branches with latency checked, integrations (Ariba, BTP, banks) with egress and allowlists.",
+      "bom_impact": [
+        "NTT-VM-G2x8",
+        "NTT-NET-PIP"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "SAP-011",
+      "name": "Infra quote is not the S/4 conversion",
+      "category": "sap",
+      "rule_type": "commercial",
+      "severity": "block",
+      "source_type": "best_practice",
+      "when": "ECC to S/4HANA move",
+      "then": "Infra and Basis migration are in scope; functional conversion is a separate project and listed as exclusion unless quoted.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "SAP-012",
+      "name": "ECC timeline talking point",
+      "category": "sap",
+      "rule_type": "recommendation",
+      "severity": "info",
+      "source_type": "vendor_constraint",
+      "when": "sap ECC in estate",
+      "then": "ECC 6.0 mainstream maintenance ends end-2027 (optional extended to end-2030). Size target for S/4 if conversion falls inside the contract term.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "MSG-001",
+      "name": "Kafka cluster shape",
+      "category": "messaging_cache",
+      "rule_type": "validation",
+      "severity": "block",
+      "source_type": "best_practice",
+      "when": "kafka in design",
+      "then": ">= 3 brokers across hosts/racks, replication factor 3, min.insync.replicas 2. On OpenShift use Streams for Apache Kafka (subscription); on VMs, community or Confluent per customer.",
+      "bom_impact": [
+        "NTT-MSG-KAFKA",
+        "NTT-VM-*"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "MSG-002",
+      "name": "Kafka sizing",
+      "category": "messaging_cache",
+      "rule_type": "calculation",
+      "severity": "block",
+      "source_type": "engineering_calc",
+      "when": "kafka in design",
+      "then": "Brokers = max(3, ceil(peak_ingress_MBps x RF / broker_mbps_capacity)). Storage = ingress_MBps x 86400 x retention_days x RF x 1.3 headroom.",
+      "bom_impact": [],
+      "ask_if_missing": [
+        "Peak messages per second and average message size?",
+        "Retention days?"
+      ],
+      "params": [
+        "broker_mbps_capacity"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "MSG-003",
+      "name": "RabbitMQ",
+      "category": "messaging_cache",
+      "rule_type": "validation",
+      "severity": "warn",
+      "source_type": "best_practice",
+      "when": "rabbitmq in design",
+      "then": "3-node cluster with quorum queues for prod.",
+      "bom_impact": [
+        "NTT-MSG-RMQ"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "MSG-004",
+      "name": "Cache or datastore?",
+      "category": "messaging_cache",
+      "rule_type": "gate",
+      "severity": "warn",
+      "source_type": "best_practice",
+      "when": "redis/valkey in design",
+      "then": "Ask if data must survive restart. If yes: persistence (AOF/RDB), replicas, and backup. Memory = dataset x (1 + cache_overhead_pct) x (1 + replicas); maxmemory <= cache_max_ram_pct of VM RAM.",
+      "bom_impact": [
+        "NTT-CACHE-REDIS"
+      ],
+      "ask_if_missing": [],
+      "params": [
+        "cache_overhead_pct",
+        "cache_max_ram_pct"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "MSG-005",
+      "name": "Redis licence check",
+      "category": "messaging_cache",
+      "rule_type": "licensing",
+      "severity": "info",
+      "source_type": "vendor_constraint",
+      "when": "redis in design",
+      "then": "Redis changed licensing in 2024 (and added AGPL in Redis 8). Confirm licence suitability or offer Valkey.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "ANL-001",
+      "name": "Identify the analytics pattern",
+      "category": "analytics_ai",
+      "rule_type": "gate",
+      "severity": "warn",
+      "source_type": "best_practice",
+      "when": "analytics in scope",
+      "then": "Classify: BI/reporting, data warehouse, lakehouse, streaming, ML/AI. Each pattern has different storage and compute shapes.",
+      "bom_impact": [],
+      "ask_if_missing": [
+        "Dashboards, ad-hoc SQL, data science, or real-time alerts?",
+        "How fresh must the data be?"
+      ],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "ANL-002",
+      "name": "Lakehouse storage",
+      "category": "analytics_ai",
+      "rule_type": "calculation",
+      "severity": "warn",
+      "source_type": "configurable_default",
+      "when": "pattern == lakehouse",
+      "then": "Object storage = raw TB x lakehouse_layer_factor (raw/cleaned/curated layers) + growth. Hot vs cold tiers by access.",
+      "bom_impact": [
+        "NTT-OBJ-STD",
+        "NTT-OBJ-ARCH"
+      ],
+      "ask_if_missing": [],
+      "params": [
+        "lakehouse_layer_factor"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "ANL-003",
+      "name": "Separate compute from storage",
+      "category": "analytics_ai",
+      "rule_type": "recommendation",
+      "severity": "warn",
+      "source_type": "best_practice",
+      "when": "analytics compute in design",
+      "then": "Separate pools for batch ETL, interactive SQL and data science. On OpenShift, Spark/Trino operators; on VMs, dedicated nodes.",
+      "bom_impact": [
+        "NTT-OCP-NODE-WORKER",
+        "NTT-VM-*"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "ANL-004",
+      "name": "Warehouse migration is its own workstream",
+      "category": "analytics_ai",
+      "rule_type": "commercial",
+      "severity": "block",
+      "source_type": "best_practice",
+      "when": "existing warehouse (Teradata, Netezza, Exadata DW) to move",
+      "then": "Needs data volume, query concurrency and SLA. Quote infra separately from migration services; list as exclusion if not scoped.",
+      "bom_impact": [
+        "NTT-PS-DWMIG"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "ANL-005",
+      "name": "GPU for AI/ML",
+      "category": "analytics_ai",
+      "rule_type": "dependency",
+      "severity": "block",
+      "source_type": "ntt_catalog",
+      "when": "ML training or LLM inference in scope",
+      "then": "Add GPU SKU (CMP-013), OpenShift AI or equivalent subscription if MLOps platform required, model storage, and vector DB if RAG.",
+      "bom_impact": [
+        "NTT-GPU-*",
+        "NTT-OCP-AI-SUB"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "ANL-006",
+      "name": "BI tool licences",
+      "category": "analytics_ai",
+      "rule_type": "commercial",
+      "severity": "info",
+      "source_type": "best_practice",
+      "when": "BI tool named",
+      "then": "Power BI, Tableau etc. are customer exclusions unless asked.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "ANL-007",
+      "name": "Personal data in analytics",
+      "category": "analytics_ai",
+      "rule_type": "dependency",
+      "severity": "warn",
+      "source_type": "vendor_constraint",
+      "when": "analytics uses personal data",
+      "then": "Add masking/tokenisation, access controls and audit logging in line with DPDP/GDPR.",
+      "bom_impact": [
+        "NTT-SEC-PACK-DATA"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "MS-001",
+      "name": "Managed OS per VM",
+      "category": "managed_services",
+      "rule_type": "dependency",
+      "severity": "block",
+      "source_type": "ntt_catalog",
+      "when": "NTT manages OS",
+      "then": "Add managed OS service per VM, monitoring agent, patching window.",
+      "bom_impact": [
+        "NTT-MS-OS"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "MS-002",
+      "name": "Managed platform services",
+      "category": "managed_services",
+      "rule_type": "dependency",
+      "severity": "block",
+      "source_type": "ntt_catalog",
+      "when": "NTT manages DB, OpenShift, network, firewall or backup",
+      "then": "Add the matching managed service line per instance/cluster/device.",
+      "bom_impact": [
+        "NTT-MS-DB",
+        "NTT-MS-OCP-CLUSTER",
+        "NTT-MS-NET",
+        "NTT-MS-SEC-FW",
+        "NTT-MS-BKP"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "MS-003",
+      "name": "SLA tier follows criticality",
+      "category": "managed_services",
+      "rule_type": "calculation",
+      "severity": "block",
+      "source_type": "ntt_catalog",
+      "when": "always",
+      "then": "T1 -> 24x7 with highest response SLA; T4 -> business hours. Never promise availability above what the architecture can deliver.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "MS-004",
+      "name": "Migration services",
+      "category": "managed_services",
+      "rule_type": "calculation",
+      "severity": "warn",
+      "source_type": "configurable_default",
+      "when": "migration in scope",
+      "then": "Effort per VM by complexity (simple/medium/complex = mig_hours_s/m/l) + wave planning + cutover rehearsals + hypercare_weeks.",
+      "bom_impact": [
+        "NTT-MIG-VM-S",
+        "NTT-MIG-VM-M",
+        "NTT-MIG-VM-L",
+        "NTT-MS-HYPERCARE"
+      ],
+      "ask_if_missing": [],
+      "params": [
+        "mig_hours_s",
+        "mig_hours_m",
+        "mig_hours_l",
+        "hypercare_weeks"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "MS-005",
+      "name": "Onboarding fee",
+      "category": "managed_services",
+      "rule_type": "commercial",
+      "severity": "warn",
+      "source_type": "ntt_catalog",
+      "when": "new customer or new environment",
+      "then": "Add one-time onboarding/transition fee.",
+      "bom_impact": [
+        "NTT-PS-ONBOARD"
+      ],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "MS-006",
+      "name": "RACI generated with the BoM",
+      "category": "managed_services",
+      "rule_type": "dependency",
+      "severity": "warn",
+      "source_type": "best_practice",
+      "when": "always",
+      "then": "Produce responsibility matrix: NTT vs customer vs third party for every layer.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "COM-001",
+      "name": "Right BoM boundary",
+      "category": "commercial",
+      "rule_type": "commercial",
+      "severity": "block",
+      "source_type": "ntt_catalog",
+      "when": "always",
+      "then": "Customer sees what NTT sells (VM resources, dedicated hosts, managed cluster, services). Physical host sizing on shared platform is internal cost only.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "COM-002",
+      "name": "Expand dependencies without double counting",
+      "category": "commercial",
+      "rule_type": "commercial",
+      "severity": "block",
+      "source_type": "ntt_catalog",
+      "when": "dependency rule fires",
+      "then": "Before adding a line, check the parent SKU's 'includes' list. Add only what is not bundled.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "COM-003",
+      "name": "Round to buyable units, then re-check",
+      "category": "commercial",
+      "rule_type": "commercial",
+      "severity": "block",
+      "source_type": "ntt_catalog",
+      "when": "always",
+      "then": "Show calculated need, purchased quantity and leftover. Re-run placement and resilience checks after rounding.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "COM-004",
+      "name": "One-time vs recurring",
+      "category": "commercial",
+      "rule_type": "commercial",
+      "severity": "block",
+      "source_type": "best_practice",
+      "when": "always",
+      "then": "Separate one-time (setup, migration, onboarding) from recurring (monthly). Show TCO over the contract term in one currency.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "COM-005",
+      "name": "Term options",
+      "category": "commercial",
+      "rule_type": "commercial",
+      "severity": "info",
+      "source_type": "ntt_catalog",
+      "when": "catalog has term pricing",
+      "then": "Show 1/3/5-year options with catalog discounts only.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "COM-006",
+      "name": "Margin floor",
+      "category": "commercial",
+      "rule_type": "commercial",
+      "severity": "block",
+      "source_type": "ntt_catalog",
+      "when": "discount pushes margin below min_margin_pct",
+      "then": "Stop and route to human approval with reason.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [
+        "min_margin_pct"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "COM-007",
+      "name": "Tax and currency",
+      "category": "commercial",
+      "rule_type": "commercial",
+      "severity": "block",
+      "source_type": "configurable_default",
+      "when": "always",
+      "then": "Apply tax for the billing entity's country (India: GST 18% on IT services). Show prices ex-tax and tax separately.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [
+        "tax_rate_india_gst"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "COM-008",
+      "name": "Stamp every quote",
+      "category": "commercial",
+      "rule_type": "commercial",
+      "severity": "block",
+      "source_type": "best_practice",
+      "when": "always",
+      "then": "Catalog version, price validity date (quote_validity_days), rules version, design state.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [
+        "quote_validity_days"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "COM-009",
+      "name": "Assumptions and exclusions are generated, not written by hand",
+      "category": "commercial",
+      "rule_type": "commercial",
+      "severity": "block",
+      "source_type": "best_practice",
+      "when": "any rule status == unknown OR customer_supplied items",
+      "then": "Each unknown-status rule produces an assumption line; each customer-supplied item an exclusion line.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "COM-010",
+      "name": "Always offer a real alternative",
+      "category": "commercial",
+      "rule_type": "commercial",
+      "severity": "warn",
+      "source_type": "best_practice",
+      "when": "material trade-off exists",
+      "then": "At least two options where they matter: like-for-like vs rightsized, VMware vs OpenShift Virtualization, DR tiers, term lengths. Show BoM delta for each.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "COM-011",
+      "name": "No unproven savings claims",
+      "category": "commercial",
+      "rule_type": "validation",
+      "severity": "block",
+      "source_type": "best_practice",
+      "when": "proposal states a % saving or performance gain",
+      "then": "Must link to a calculation or measurement. Improvements follow: observed condition -> change -> benefit -> trade-off -> evidence needed -> BoM delta.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    },
+    {
+      "id": "COM-012",
+      "name": "Budget gap handling",
+      "category": "commercial",
+      "rule_type": "recommendation",
+      "severity": "warn",
+      "source_type": "engineering_calc",
+      "when": "computed cost > customer budget x (1 + budget_tolerance_pct)",
+      "then": "Show ranked levers (rightsizing, storage tiering, DR tiering, non-prod scheduling, term length) with BoM delta each. Never silently drop a requirement.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [
+        "budget_tolerance_pct"
+      ],
+      "verify_before_production": null
+    },
+    {
+      "id": "COM-013",
+      "name": "Compare with the customer's current cost honestly",
+      "category": "commercial",
+      "rule_type": "commercial",
+      "severity": "warn",
+      "source_type": "best_practice",
+      "when": "customer gives current run cost",
+      "then": "Ask what the current number includes (power, space, staff, licences, refresh). Compare like for like or say it isn't.",
+      "bom_impact": [],
+      "ask_if_missing": [],
+      "params": [],
+      "verify_before_production": null
+    }
+  ],
+  "parameters": [
+    {
+      "key": "min_measurement_days",
+      "value": 30,
+      "unit": "days",
+      "source_type": "configurable_default",
+      "note": "Must include a known peak"
+    },
+    {
+      "key": "questions_per_turn",
+      "value": 5,
+      "unit": "count",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "nonprod_size_pct",
+      "value": 40,
+      "unit": "%",
+      "source_type": "configurable_default",
+      "note": "Of prod compute"
+    },
+    {
+      "key": "nonprod_backup_days",
+      "value": 7,
+      "unit": "days",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "scenario_change_rate_pct",
+      "value": {
+        "low": 2,
+        "base": 5,
+        "high": 10
+      },
+      "unit": "% per day",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "flavour_ratio_breaks",
+      "value": {
+        "C": 2.5,
+        "G": 5,
+        "M": 9
+      },
+      "unit": "GiB per vCPU",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "target_cpu_util_pct",
+      "value": 70,
+      "unit": "%",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "ram_headroom_factor",
+      "value": 1.2,
+      "unit": "x",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "prod_host_failures_tolerated",
+      "value": 1,
+      "unit": "hosts",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "overcommit_prod",
+      "value": 3,
+      "unit": "vCPU:pCore",
+      "source_type": "ntt_catalog",
+      "note": "Replace with catalog tier value"
+    },
+    {
+      "key": "overcommit_nonprod",
+      "value": 5,
+      "unit": "vCPU:pCore",
+      "source_type": "ntt_catalog",
+      "note": "Replace with catalog tier value"
+    },
+    {
+      "key": "hypervisor_mem_overhead_gib",
+      "value": 16,
+      "unit": "GiB per host",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "max_cpu_util_after_failure",
+      "value": 80,
+      "unit": "%",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "max_ram_util_after_failure",
+      "value": 90,
+      "unit": "%",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "monster_vm_vcpu",
+      "value": 32,
+      "unit": "vCPU",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "monster_vm_ram_gib",
+      "value": 512,
+      "unit": "GiB",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "mgmt_cluster_hosts",
+      "value": 4,
+      "unit": "hosts",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "vmw_min_cores_per_order",
+      "value": 72,
+      "unit": "cores",
+      "source_type": "vendor_constraint",
+      "note": "Verify current Broadcom terms"
+    },
+    {
+      "key": "vsan_tib_per_core_vcf",
+      "value": 1.0,
+      "unit": "TiB",
+      "source_type": "vendor_constraint",
+      "note": "Verify"
+    },
+    {
+      "key": "vsan_tib_per_core_vvf",
+      "value": 0.25,
+      "unit": "TiB",
+      "source_type": "vendor_constraint",
+      "note": "Verify"
+    },
+    {
+      "key": "ocp_reserved_cpu",
+      "value": 1,
+      "unit": "vCPU per node",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "ocp_reserved_ram_pct",
+      "value": 10,
+      "unit": "%",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "registry_storage_gib",
+      "value": 500,
+      "unit": "GiB",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "ocp_log_gib_per_node_day",
+      "value": 5,
+      "unit": "GiB",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "os_disk_linux_gib",
+      "value": 50,
+      "unit": "GiB",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "os_disk_windows_gib",
+      "value": 100,
+      "unit": "GiB",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "tier_table",
+      "value": {
+        "PERF": {
+          "iops_per_tib": 10000,
+          "latency_ms": 1
+        },
+        "STD": {
+          "iops_per_tib": 3000,
+          "latency_ms": 5
+        },
+        "CAP": {
+          "iops_per_tib": 500,
+          "latency_ms": 20
+        }
+      },
+      "unit": "",
+      "source_type": "ntt_catalog",
+      "note": "Placeholder values; load from catalog"
+    },
+    {
+      "key": "vsan_slack_pct",
+      "value": 25,
+      "unit": "%",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "snapshot_reserve_pct",
+      "value": 10,
+      "unit": "%",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "snapshot_max_hours",
+      "value": 72,
+      "unit": "hours",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "storage_buy_ahead_months",
+      "value": 12,
+      "unit": "months",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "public_ip_spare",
+      "value": 2,
+      "unit": "count",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "kbps_per_user",
+      "value": 200,
+      "unit": "kbps",
+      "source_type": "configurable_default",
+      "note": "Replace with measured"
+    },
+    {
+      "key": "app_db_max_rtt_ms",
+      "value": 2,
+      "unit": "ms",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "sdwan_site_threshold",
+      "value": 10,
+      "unit": "sites",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "firewall_throughput_headroom_pct",
+      "value": 30,
+      "unit": "%",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "log_hot_days",
+      "value": 90,
+      "unit": "days",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "avg_event_bytes",
+      "value": 500,
+      "unit": "bytes",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "sync_max_rtt_ms",
+      "value": 5,
+      "unit": "ms",
+      "source_type": "vendor_constraint",
+      "note": "vSAN stretched cluster data sites"
+    },
+    {
+      "key": "dr_capacity_pct",
+      "value": 100,
+      "unit": "%",
+      "source_type": "configurable_default",
+      "note": "Lower only with owner approval"
+    },
+    {
+      "key": "dr_journal_pct",
+      "value": 15,
+      "unit": "%",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "usable_link_fraction",
+      "value": 0.7,
+      "unit": "fraction",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "max_seed_days",
+      "value": 7,
+      "unit": "days",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "max_wan_outage_hours",
+      "value": 24,
+      "unit": "hours",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "dr_tests_per_year",
+      "value": 1,
+      "unit": "count",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "daily_change_pct",
+      "value": 5,
+      "unit": "%",
+      "source_type": "configurable_default",
+      "note": "Replace with measured"
+    },
+    {
+      "key": "reduction_ratio_default",
+      "value": 2.0,
+      "unit": "x",
+      "source_type": "configurable_default",
+      "note": "1.0 for compressed/encrypted/media"
+    },
+    {
+      "key": "immutability_overhead_pct",
+      "value": 20,
+      "unit": "%",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "long_retention_days",
+      "value": 90,
+      "unit": "days",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "restore_throughput_tb_per_hour",
+      "value": 1.0,
+      "unit": "TB/h",
+      "source_type": "configurable_default",
+      "note": "Replace with benchmark"
+    },
+    {
+      "key": "restore_tests_per_year",
+      "value": 4,
+      "unit": "count",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "read_replica_threshold",
+      "value": 4,
+      "unit": "reads per write",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "sap_qas_pct",
+      "value": 100,
+      "unit": "%",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "saps_per_vcpu",
+      "value": null,
+      "unit": "SAPS",
+      "source_type": "vendor_constraint",
+      "note": "From benchmark of catalog host CPU"
+    },
+    {
+      "key": "broker_mbps_capacity",
+      "value": 100,
+      "unit": "MB/s per broker",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "cache_overhead_pct",
+      "value": 30,
+      "unit": "%",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "cache_max_ram_pct",
+      "value": 75,
+      "unit": "%",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "lakehouse_layer_factor",
+      "value": 2.5,
+      "unit": "x",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "mig_hours_s",
+      "value": 4,
+      "unit": "hours",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "mig_hours_m",
+      "value": 12,
+      "unit": "hours",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "mig_hours_l",
+      "value": 40,
+      "unit": "hours",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "hypercare_weeks",
+      "value": 4,
+      "unit": "weeks",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "min_margin_pct",
+      "value": null,
+      "unit": "%",
+      "source_type": "ntt_catalog",
+      "note": "Set by finance"
+    },
+    {
+      "key": "tax_rate_india_gst",
+      "value": 18,
+      "unit": "%",
+      "source_type": "vendor_constraint",
+      "note": "IT services"
+    },
+    {
+      "key": "quote_validity_days",
+      "value": 30,
+      "unit": "days",
+      "source_type": "configurable_default",
+      "note": ""
+    },
+    {
+      "key": "budget_tolerance_pct",
+      "value": 5,
+      "unit": "%",
+      "source_type": "configurable_default",
+      "note": ""
+    }
+  ],
+  "sku_catalog_template": [
+    {
+      "sku": "NTT-VM-C2x4",
+      "family": "compute_vm",
+      "name": "Compute VM 2 vCPU / 4 GiB",
+      "unit": "VM",
+      "billing_metric": "monthly",
+      "attributes": {
+        "vcpu": 2,
+        "ram_gib": 4,
+        "family": "C"
+      },
+      "requires": [
+        "NTT-LIC-*|NTT-LIC-BYOL-RECORD",
+        "NTT-BLK-*"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-VM-C4x8",
+      "family": "compute_vm",
+      "name": "Compute VM 4 vCPU / 8 GiB",
+      "unit": "VM",
+      "billing_metric": "monthly",
+      "attributes": {
+        "vcpu": 4,
+        "ram_gib": 8,
+        "family": "C"
+      },
+      "requires": [
+        "NTT-LIC-*|NTT-LIC-BYOL-RECORD",
+        "NTT-BLK-*"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-VM-C8x16",
+      "family": "compute_vm",
+      "name": "Compute VM 8 vCPU / 16 GiB",
+      "unit": "VM",
+      "billing_metric": "monthly",
+      "attributes": {
+        "vcpu": 8,
+        "ram_gib": 16,
+        "family": "C"
+      },
+      "requires": [
+        "NTT-LIC-*|NTT-LIC-BYOL-RECORD",
+        "NTT-BLK-*"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-VM-C16x32",
+      "family": "compute_vm",
+      "name": "Compute VM 16 vCPU / 32 GiB",
+      "unit": "VM",
+      "billing_metric": "monthly",
+      "attributes": {
+        "vcpu": 16,
+        "ram_gib": 32,
+        "family": "C"
+      },
+      "requires": [
+        "NTT-LIC-*|NTT-LIC-BYOL-RECORD",
+        "NTT-BLK-*"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-VM-C32x64",
+      "family": "compute_vm",
+      "name": "Compute VM 32 vCPU / 64 GiB",
+      "unit": "VM",
+      "billing_metric": "monthly",
+      "attributes": {
+        "vcpu": 32,
+        "ram_gib": 64,
+        "family": "C"
+      },
+      "requires": [
+        "NTT-LIC-*|NTT-LIC-BYOL-RECORD",
+        "NTT-BLK-*"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-VM-G2x8",
+      "family": "compute_vm",
+      "name": "General VM 2 vCPU / 8 GiB",
+      "unit": "VM",
+      "billing_metric": "monthly",
+      "attributes": {
+        "vcpu": 2,
+        "ram_gib": 8,
+        "family": "G"
+      },
+      "requires": [
+        "NTT-LIC-*|NTT-LIC-BYOL-RECORD",
+        "NTT-BLK-*"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-VM-G4x16",
+      "family": "compute_vm",
+      "name": "General VM 4 vCPU / 16 GiB",
+      "unit": "VM",
+      "billing_metric": "monthly",
+      "attributes": {
+        "vcpu": 4,
+        "ram_gib": 16,
+        "family": "G"
+      },
+      "requires": [
+        "NTT-LIC-*|NTT-LIC-BYOL-RECORD",
+        "NTT-BLK-*"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-VM-G8x32",
+      "family": "compute_vm",
+      "name": "General VM 8 vCPU / 32 GiB",
+      "unit": "VM",
+      "billing_metric": "monthly",
+      "attributes": {
+        "vcpu": 8,
+        "ram_gib": 32,
+        "family": "G"
+      },
+      "requires": [
+        "NTT-LIC-*|NTT-LIC-BYOL-RECORD",
+        "NTT-BLK-*"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-VM-G16x64",
+      "family": "compute_vm",
+      "name": "General VM 16 vCPU / 64 GiB",
+      "unit": "VM",
+      "billing_metric": "monthly",
+      "attributes": {
+        "vcpu": 16,
+        "ram_gib": 64,
+        "family": "G"
+      },
+      "requires": [
+        "NTT-LIC-*|NTT-LIC-BYOL-RECORD",
+        "NTT-BLK-*"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-VM-G32x128",
+      "family": "compute_vm",
+      "name": "General VM 32 vCPU / 128 GiB",
+      "unit": "VM",
+      "billing_metric": "monthly",
+      "attributes": {
+        "vcpu": 32,
+        "ram_gib": 128,
+        "family": "G"
+      },
+      "requires": [
+        "NTT-LIC-*|NTT-LIC-BYOL-RECORD",
+        "NTT-BLK-*"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-VM-G48x192",
+      "family": "compute_vm",
+      "name": "General VM 48 vCPU / 192 GiB",
+      "unit": "VM",
+      "billing_metric": "monthly",
+      "attributes": {
+        "vcpu": 48,
+        "ram_gib": 192,
+        "family": "G"
+      },
+      "requires": [
+        "NTT-LIC-*|NTT-LIC-BYOL-RECORD",
+        "NTT-BLK-*"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-VM-G64x256",
+      "family": "compute_vm",
+      "name": "General VM 64 vCPU / 256 GiB",
+      "unit": "VM",
+      "billing_metric": "monthly",
+      "attributes": {
+        "vcpu": 64,
+        "ram_gib": 256,
+        "family": "G"
+      },
+      "requires": [
+        "NTT-LIC-*|NTT-LIC-BYOL-RECORD",
+        "NTT-BLK-*"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-VM-M2x16",
+      "family": "compute_vm",
+      "name": "Memory VM 2 vCPU / 16 GiB",
+      "unit": "VM",
+      "billing_metric": "monthly",
+      "attributes": {
+        "vcpu": 2,
+        "ram_gib": 16,
+        "family": "M"
+      },
+      "requires": [
+        "NTT-LIC-*|NTT-LIC-BYOL-RECORD",
+        "NTT-BLK-*"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-VM-M4x32",
+      "family": "compute_vm",
+      "name": "Memory VM 4 vCPU / 32 GiB",
+      "unit": "VM",
+      "billing_metric": "monthly",
+      "attributes": {
+        "vcpu": 4,
+        "ram_gib": 32,
+        "family": "M"
+      },
+      "requires": [
+        "NTT-LIC-*|NTT-LIC-BYOL-RECORD",
+        "NTT-BLK-*"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-VM-M8x64",
+      "family": "compute_vm",
+      "name": "Memory VM 8 vCPU / 64 GiB",
+      "unit": "VM",
+      "billing_metric": "monthly",
+      "attributes": {
+        "vcpu": 8,
+        "ram_gib": 64,
+        "family": "M"
+      },
+      "requires": [
+        "NTT-LIC-*|NTT-LIC-BYOL-RECORD",
+        "NTT-BLK-*"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-VM-M16x128",
+      "family": "compute_vm",
+      "name": "Memory VM 16 vCPU / 128 GiB",
+      "unit": "VM",
+      "billing_metric": "monthly",
+      "attributes": {
+        "vcpu": 16,
+        "ram_gib": 128,
+        "family": "M"
+      },
+      "requires": [
+        "NTT-LIC-*|NTT-LIC-BYOL-RECORD",
+        "NTT-BLK-*"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-VM-M32x256",
+      "family": "compute_vm",
+      "name": "Memory VM 32 vCPU / 256 GiB",
+      "unit": "VM",
+      "billing_metric": "monthly",
+      "attributes": {
+        "vcpu": 32,
+        "ram_gib": 256,
+        "family": "M"
+      },
+      "requires": [
+        "NTT-LIC-*|NTT-LIC-BYOL-RECORD",
+        "NTT-BLK-*"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-VM-M48x384",
+      "family": "compute_vm",
+      "name": "Memory VM 48 vCPU / 384 GiB",
+      "unit": "VM",
+      "billing_metric": "monthly",
+      "attributes": {
+        "vcpu": 48,
+        "ram_gib": 384,
+        "family": "M"
+      },
+      "requires": [
+        "NTT-LIC-*|NTT-LIC-BYOL-RECORD",
+        "NTT-BLK-*"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-VM-M64x512",
+      "family": "compute_vm",
+      "name": "Memory VM 64 vCPU / 512 GiB",
+      "unit": "VM",
+      "billing_metric": "monthly",
+      "attributes": {
+        "vcpu": 64,
+        "ram_gib": 512,
+        "family": "M"
+      },
+      "requires": [
+        "NTT-LIC-*|NTT-LIC-BYOL-RECORD",
+        "NTT-BLK-*"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-VM-CUSTOM",
+      "family": "compute_vm",
+      "name": "Custom VM (vCPU and GiB priced separately)",
+      "unit": "vCPU+GiB",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [
+        "NTT-LIC-*",
+        "NTT-BLK-*"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-DH-STD",
+      "family": "compute_dedicated",
+      "name": "Dedicated host - STD",
+      "unit": "host",
+      "billing_metric": "monthly",
+      "attributes": {
+        "profile": "STD"
+      },
+      "requires": [
+        "NTT-VMW-VCF-CORE|platform_licence_included"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": "Cores/RAM per host from catalog"
+    },
+    {
+      "sku": "NTT-DH-HIMEM",
+      "family": "compute_dedicated",
+      "name": "Dedicated host - HIMEM",
+      "unit": "host",
+      "billing_metric": "monthly",
+      "attributes": {
+        "profile": "HIMEM"
+      },
+      "requires": [
+        "NTT-VMW-VCF-CORE|platform_licence_included"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": "Cores/RAM per host from catalog"
+    },
+    {
+      "sku": "NTT-DH-ORA",
+      "family": "compute_dedicated",
+      "name": "Dedicated host - ORA",
+      "unit": "host",
+      "billing_metric": "monthly",
+      "attributes": {
+        "profile": "ORA"
+      },
+      "requires": [
+        "NTT-VMW-VCF-CORE|platform_licence_included"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": "Cores/RAM per host from catalog"
+    },
+    {
+      "sku": "NTT-DH-SAP",
+      "family": "compute_dedicated",
+      "name": "Dedicated host - SAP",
+      "unit": "host",
+      "billing_metric": "monthly",
+      "attributes": {
+        "profile": "SAP"
+      },
+      "requires": [
+        "NTT-VMW-VCF-CORE|platform_licence_included"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": "Cores/RAM per host from catalog"
+    },
+    {
+      "sku": "NTT-DH-MGMT",
+      "family": "compute_dedicated",
+      "name": "Dedicated host - MGMT",
+      "unit": "host",
+      "billing_metric": "monthly",
+      "attributes": {
+        "profile": "MGMT"
+      },
+      "requires": [
+        "NTT-VMW-VCF-CORE|platform_licence_included"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": "Cores/RAM per host from catalog"
+    },
+    {
+      "sku": "NTT-GPU-<model>",
+      "family": "compute_gpu",
+      "name": "GPU node/VM by model",
+      "unit": "GPU",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [
+        "NTT-LIC-NVAIE-GPU"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-OCP-NODE-CP",
+      "family": "openshift",
+      "name": "OpenShift control plane node",
+      "unit": "node",
+      "billing_metric": "monthly",
+      "attributes": {
+        "min_qty": 3
+      },
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-OCP-NODE-INFRA",
+      "family": "openshift",
+      "name": "OpenShift infra node",
+      "unit": "node",
+      "billing_metric": "monthly",
+      "attributes": {
+        "min_qty": 3
+      },
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-OCP-NODE-WORKER",
+      "family": "openshift",
+      "name": "OpenShift worker node (virtual)",
+      "unit": "node",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [
+        "NTT-OCP-SUB-COREPAIR"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-OCP-NODE-BM",
+      "family": "openshift",
+      "name": "OpenShift bare-metal worker",
+      "unit": "node",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [
+        "NTT-OCP-SUB-BM-SOCKETPAIR|NTT-OVE-SUB-BM"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-OCP-NODE-STORAGE",
+      "family": "openshift",
+      "name": "ODF storage node",
+      "unit": "node",
+      "billing_metric": "monthly",
+      "attributes": {
+        "min_qty": 3
+      },
+      "requires": [
+        "NTT-ODF-SUB"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-OCP-SUB-COREPAIR",
+      "family": "openshift_licence",
+      "name": "OpenShift subscription, 2 cores / 4 vCPU",
+      "unit": "core-pair",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-OCP-SUB-BM-SOCKETPAIR",
+      "family": "openshift_licence",
+      "name": "OpenShift bare-metal subscription",
+      "unit": "socket-pair",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-OVE-SUB-BM",
+      "family": "openshift_licence",
+      "name": "OpenShift Virtualization Engine (VM-only)",
+      "unit": "socket-pair",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-ODF-SUB",
+      "family": "openshift_licence",
+      "name": "OpenShift Data Foundation",
+      "unit": "core-pair",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-OCP-AI-SUB",
+      "family": "openshift_licence",
+      "name": "OpenShift AI",
+      "unit": "core-pair",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-OCP-MIRROR",
+      "family": "openshift",
+      "name": "Mirror registry for disconnected clusters",
+      "unit": "instance",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-VMW-VCF-CORE",
+      "family": "vmware_licence",
+      "name": "VMware Cloud Foundation",
+      "unit": "core",
+      "billing_metric": "monthly",
+      "attributes": {
+        "min_cores_per_cpu": 16
+      },
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-VMW-VVF-CORE",
+      "family": "vmware_licence",
+      "name": "VMware vSphere Foundation",
+      "unit": "core",
+      "billing_metric": "monthly",
+      "attributes": {
+        "min_cores_per_cpu": 16
+      },
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-VMW-VSAN-TIB",
+      "family": "vmware_licence",
+      "name": "vSAN capacity add-on",
+      "unit": "TiB",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-VMW-ADDON-DFW",
+      "family": "vmware_licence",
+      "name": "Distributed firewall add-on",
+      "unit": "core",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-VMW-ADDON-LB",
+      "family": "vmware_licence",
+      "name": "Advanced load balancer add-on",
+      "unit": "core/instance",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-BLK-PERF",
+      "family": "storage_block",
+      "name": "Block storage - PERF",
+      "unit": "GiB",
+      "billing_metric": "monthly",
+      "attributes": {
+        "tier": "PERF"
+      },
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": "Sold as usable"
+    },
+    {
+      "sku": "NTT-BLK-STD",
+      "family": "storage_block",
+      "name": "Block storage - STD",
+      "unit": "GiB",
+      "billing_metric": "monthly",
+      "attributes": {
+        "tier": "STD"
+      },
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": "Sold as usable"
+    },
+    {
+      "sku": "NTT-BLK-CAP",
+      "family": "storage_block",
+      "name": "Block storage - CAP",
+      "unit": "GiB",
+      "billing_metric": "monthly",
+      "attributes": {
+        "tier": "CAP"
+      },
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": "Sold as usable"
+    },
+    {
+      "sku": "NTT-OBJ-STD",
+      "family": "storage_object",
+      "name": "Object storage (S3) standard",
+      "unit": "GiB",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-OBJ-ARCH",
+      "family": "storage_object",
+      "name": "Object storage archive",
+      "unit": "GiB",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-FILE-NFS",
+      "family": "storage_file",
+      "name": "NFS file share",
+      "unit": "GiB",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-FILE-SMB",
+      "family": "storage_file",
+      "name": "SMB file share",
+      "unit": "GiB",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [
+        "AD dependency"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-NET-INET-MBPS",
+      "family": "network",
+      "name": "Internet bandwidth (committed)",
+      "unit": "Mbps",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [
+        "NTT-NET-PIP",
+        "NTT-SEC-FW-*"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-NET-PIP",
+      "family": "network",
+      "name": "Public IPv4 address",
+      "unit": "IP",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-NET-XCONN",
+      "family": "network",
+      "name": "Cross-connect / carrier port",
+      "unit": "port",
+      "billing_metric": "monthly+one-time",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-NET-MPLS-PORT",
+      "family": "network",
+      "name": "MPLS / private WAN port",
+      "unit": "port",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-NET-VPN",
+      "family": "network",
+      "name": "Site-to-site VPN tunnel",
+      "unit": "tunnel",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [
+        "NTT-SEC-FW-*|vpn_gateway",
+        "NTT-NET-PIP"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-NET-LB-L4",
+      "family": "network",
+      "name": "Load balancer L4 (HA)",
+      "unit": "VIP",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-NET-LB-L7",
+      "family": "network",
+      "name": "Load balancer L7 (HA)",
+      "unit": "VIP",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [
+        "NTT-SEC-CERT"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-NET-DNS",
+      "family": "network",
+      "name": "Managed DNS zone",
+      "unit": "zone",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-NET-GSLB",
+      "family": "network",
+      "name": "Global server load balancing",
+      "unit": "service",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-NET-DCI",
+      "family": "network",
+      "name": "DC-to-DR interconnect",
+      "unit": "Gbps",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-NET-EGRESS-GB",
+      "family": "network",
+      "name": "Metered data transfer",
+      "unit": "GB",
+      "billing_metric": "usage",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-NET-SDWAN-HUB",
+      "family": "network",
+      "name": "SD-WAN hub in DC",
+      "unit": "appliance",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-SEC-FW-SHARED",
+      "family": "security",
+      "name": "Shared tenant firewall policy",
+      "unit": "tenant",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [
+        "NTT-NET-INET-MBPS",
+        "NTT-NET-PIP"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-SEC-FW-VIRT-<vendor>-<size>",
+      "family": "security",
+      "name": "Dedicated virtual firewall (pair)",
+      "unit": "HA pair",
+      "billing_metric": "monthly",
+      "attributes": {
+        "vendors": [
+          "PaloAlto",
+          "Fortinet",
+          "CheckPoint"
+        ]
+      },
+      "requires": [
+        "NTT-NET-INET-MBPS",
+        "NTT-NET-PIP",
+        "NTT-SEC-FW-SUB-TP",
+        "NTT-SEC-SIEM-GB",
+        "NTT-MS-SEC-FW"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-SEC-FW-PHY-<vendor>-<model>",
+      "family": "security",
+      "name": "Dedicated physical firewall (pair)",
+      "unit": "HA pair",
+      "billing_metric": "monthly+one-time",
+      "attributes": {
+        "vendors": [
+          "PaloAlto",
+          "Fortinet",
+          "CheckPoint"
+        ]
+      },
+      "requires": [
+        "NTT-NET-INET-MBPS",
+        "NTT-NET-PIP",
+        "NTT-SEC-FW-SUB-TP",
+        "NTT-SEC-SIEM-GB",
+        "NTT-MS-SEC-FW",
+        "rack space and power"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-SEC-FW-SUB-TP",
+      "family": "security",
+      "name": "Threat prevention / IPS / URL subscription",
+      "unit": "per firewall",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": "Usually needed on both HA units"
+    },
+    {
+      "sku": "NTT-SEC-FW-MGR",
+      "family": "security",
+      "name": "Central firewall manager",
+      "unit": "instance",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-SEC-WAF",
+      "family": "security",
+      "name": "Web application firewall",
+      "unit": "app/FQDN",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [
+        "NTT-SEC-CERT"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-SEC-DDOS",
+      "family": "security",
+      "name": "DDoS protection",
+      "unit": "Mbps or service",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-SEC-PAM",
+      "family": "security",
+      "name": "Privileged access management",
+      "unit": "admin user",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-SEC-KMS",
+      "family": "security",
+      "name": "Key management service",
+      "unit": "key/instance",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-SEC-HSM",
+      "family": "security",
+      "name": "Dedicated HSM (HA)",
+      "unit": "appliance",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-SEC-SIEM-GB",
+      "family": "security",
+      "name": "SIEM ingestion and retention",
+      "unit": "GB/day",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-SEC-EDR",
+      "family": "security",
+      "name": "Endpoint detection and response",
+      "unit": "VM",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-SEC-VULN",
+      "family": "security",
+      "name": "Vulnerability scanning",
+      "unit": "asset",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-SEC-CERT",
+      "family": "security",
+      "name": "TLS certificate management",
+      "unit": "certificate",
+      "billing_metric": "yearly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-SEC-PACK-<standard>",
+      "family": "security",
+      "name": "Compliance control pack (PCI, RBI, ISO, DATA)",
+      "unit": "environment",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-BKP-CV-LIC-FET",
+      "family": "backup",
+      "name": "Commvault licence front-end TB",
+      "unit": "TB",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [
+        "NTT-BKP-STORE-PRI"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-BKP-CV-LIC-VM",
+      "family": "backup",
+      "name": "Commvault licence per VM",
+      "unit": "VM",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [
+        "NTT-BKP-STORE-PRI"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-BKP-CV-AGENT-<app>",
+      "family": "backup",
+      "name": "Application agent (SQL, Oracle, HANA, PG)",
+      "unit": "instance",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-BKP-STORE-PRI",
+      "family": "backup",
+      "name": "Backup storage primary copy",
+      "unit": "TB",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-BKP-STORE-SEC",
+      "family": "backup",
+      "name": "Backup storage secondary/off-site copy",
+      "unit": "TB",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-BKP-STORE-IMM",
+      "family": "backup",
+      "name": "Backup storage immutable",
+      "unit": "TB",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-BKP-STORE-ARCH",
+      "family": "backup",
+      "name": "Backup storage archive",
+      "unit": "TB",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-BKP-MA",
+      "family": "backup",
+      "name": "Dedicated MediaAgent",
+      "unit": "instance",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-BKP-TEST",
+      "family": "backup",
+      "name": "Restore test",
+      "unit": "test",
+      "billing_metric": "one-time",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-DR-REPL-VM",
+      "family": "dr",
+      "name": "Replication per protected VM",
+      "unit": "VM",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [
+        "NTT-NET-DCI",
+        "DR-site capacity"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-DR-ORCH",
+      "family": "dr",
+      "name": "DR orchestration",
+      "unit": "VM",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-DR-TEST",
+      "family": "dr",
+      "name": "DR test exercise",
+      "unit": "test",
+      "billing_metric": "one-time",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-LIC-WIN-STD-CORE",
+      "family": "licence",
+      "name": "Licence WIN-STD-CORE",
+      "unit": "per metric",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-LIC-WIN-DC-CORE",
+      "family": "licence",
+      "name": "Licence WIN-DC-CORE",
+      "unit": "per metric",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-LIC-WIN-SPLA",
+      "family": "licence",
+      "name": "Licence WIN-SPLA",
+      "unit": "per metric",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-LIC-SQL-STD-CORE",
+      "family": "licence",
+      "name": "Licence SQL-STD-CORE",
+      "unit": "per metric",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-LIC-SQL-ENT-CORE",
+      "family": "licence",
+      "name": "Licence SQL-ENT-CORE",
+      "unit": "per metric",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-LIC-RHEL-VM",
+      "family": "licence",
+      "name": "Licence RHEL-VM",
+      "unit": "per metric",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-LIC-RHEL-SAP",
+      "family": "licence",
+      "name": "Licence RHEL-SAP",
+      "unit": "per metric",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-LIC-RHEL-VDC",
+      "family": "licence",
+      "name": "Licence RHEL-VDC",
+      "unit": "per metric",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-LIC-NVAIE-GPU",
+      "family": "licence",
+      "name": "Licence NVAIE-GPU",
+      "unit": "per metric",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-LIC-ELS-<product>",
+      "family": "licence",
+      "name": "Licence ELS-<product>",
+      "unit": "per metric",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-LIC-BYOL-RECORD",
+      "family": "licence",
+      "name": "Customer-supplied licence record (zero price)",
+      "unit": "entitlement",
+      "billing_metric": "none",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-DB-PG-MGD",
+      "family": "database",
+      "name": "Managed PG service",
+      "unit": "instance",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": "Only if in NTT catalog"
+    },
+    {
+      "sku": "NTT-DB-MYSQL-MGD",
+      "family": "database",
+      "name": "Managed MYSQL service",
+      "unit": "instance",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": "Only if in NTT catalog"
+    },
+    {
+      "sku": "NTT-DB-MONGO-MGD",
+      "family": "database",
+      "name": "Managed MONGO service",
+      "unit": "instance",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": "Only if in NTT catalog"
+    },
+    {
+      "sku": "NTT-DB-MSSQL-MGD",
+      "family": "database",
+      "name": "Managed MSSQL service",
+      "unit": "instance",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": "Only if in NTT catalog"
+    },
+    {
+      "sku": "NTT-DB-ORA-MGD",
+      "family": "database",
+      "name": "Managed ORA service",
+      "unit": "instance",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": "Only if in NTT catalog"
+    },
+    {
+      "sku": "NTT-MSG-KAFKA",
+      "family": "messaging",
+      "name": "Kafka cluster (managed or subscription)",
+      "unit": "cluster/broker",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-MSG-RMQ",
+      "family": "messaging",
+      "name": "RabbitMQ cluster",
+      "unit": "cluster",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-CACHE-REDIS",
+      "family": "messaging",
+      "name": "Redis/Valkey cluster",
+      "unit": "GiB or cluster",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-SAP-HANA-<size>",
+      "family": "sap",
+      "name": "Certified HANA VM/host",
+      "unit": "instance",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [
+        "NTT-LIC-RHEL-SAP",
+        "NTT-BLK-PERF",
+        "NTT-BKP-CV-AGENT-HANA"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-SAP-APP-<flavour>",
+      "family": "sap",
+      "name": "SAP application server",
+      "unit": "VM",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [
+        "NTT-LIC-RHEL-SAP|NTT-LIC-WIN-*"
+      ],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-MS-OS",
+      "family": "managed_service",
+      "name": "Managed service - OS",
+      "unit": "per unit",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-MS-DB",
+      "family": "managed_service",
+      "name": "Managed service - DB",
+      "unit": "per unit",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-MS-OCP-CLUSTER",
+      "family": "managed_service",
+      "name": "Managed service - OCP-CLUSTER",
+      "unit": "per unit",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-MS-NET",
+      "family": "managed_service",
+      "name": "Managed service - NET",
+      "unit": "per unit",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-MS-SEC-FW",
+      "family": "managed_service",
+      "name": "Managed service - SEC-FW",
+      "unit": "per unit",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-MS-BKP",
+      "family": "managed_service",
+      "name": "Managed service - BKP",
+      "unit": "per unit",
+      "billing_metric": "monthly",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-MS-HYPERCARE",
+      "family": "managed_service",
+      "name": "Hypercare",
+      "unit": "week",
+      "billing_metric": "one-time",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-MIG-VM-S",
+      "family": "professional_service",
+      "name": "VM migration - S",
+      "unit": "VM",
+      "billing_metric": "one-time",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-MIG-VM-M",
+      "family": "professional_service",
+      "name": "VM migration - M",
+      "unit": "VM",
+      "billing_metric": "one-time",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-MIG-VM-L",
+      "family": "professional_service",
+      "name": "VM migration - L",
+      "unit": "VM",
+      "billing_metric": "one-time",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-PS-ONBOARD",
+      "family": "professional_service",
+      "name": "Professional service - ONBOARD",
+      "unit": "engagement",
+      "billing_metric": "one-time",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-PS-NETDESIGN",
+      "family": "professional_service",
+      "name": "Professional service - NETDESIGN",
+      "unit": "engagement",
+      "billing_metric": "one-time",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-PS-OSUPGRADE",
+      "family": "professional_service",
+      "name": "Professional service - OSUPGRADE",
+      "unit": "engagement",
+      "billing_metric": "one-time",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-PS-DBUPGRADE",
+      "family": "professional_service",
+      "name": "Professional service - DBUPGRADE",
+      "unit": "engagement",
+      "billing_metric": "one-time",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    },
+    {
+      "sku": "NTT-PS-DWMIG",
+      "family": "professional_service",
+      "name": "Professional service - DWMIG",
+      "unit": "engagement",
+      "billing_metric": "one-time",
+      "attributes": {},
+      "requires": [],
+      "includes": [],
+      "unit_price": null,
+      "currency": null,
+      "price_source": "ntt_catalog_required",
+      "status": "template",
+      "notes": ""
+    }
+  ]
+}

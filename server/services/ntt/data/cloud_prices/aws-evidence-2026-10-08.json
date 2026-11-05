@@ -1,0 +1,73 @@
+{
+  "provider": "aws",
+  "retrieved_at": "2026-10-08T17:27:11.406920+00:00",
+  "selected_source_records": [
+    {
+      "Instance Family": "General purpose",
+      "Instance Type": "m6i.4xlarge",
+      "License Model": "No License required",
+      "Location": "Asia Pacific (Mumbai)",
+      "Memory": "64 GiB",
+      "Network Performance": "Up to 12500 Megabit",
+      "Operating System": "Linux",
+      "Pre Installed S/W": "NA",
+      "Storage": "EBS only",
+      "plc:InstanceFamily": "General Purpose",
+      "plc:OperatingSystem": "Linux",
+      "price": "0.8080000000",
+      "rateCode": "QB8UJQ2CCDFREUQZ.JRTCKXETXF.6YS6EN2CT7",
+      "vCPU": "16"
+    },
+    {
+      "Instance Family": "General purpose",
+      "Instance Type": "m6i.2xlarge",
+      "License Model": "No License required",
+      "Location": "Asia Pacific (Mumbai)",
+      "Memory": "32 GiB",
+      "Network Performance": "Up to 12500 Megabit",
+      "Operating System": "Linux",
+      "Pre Installed S/W": "NA",
+      "Storage": "EBS only",
+      "plc:InstanceFamily": "General Purpose",
+      "plc:OperatingSystem": "Linux",
+      "price": "0.4040000000",
+      "rateCode": "8HUF6GJ99EUXEB2V.JRTCKXETXF.6YS6EN2CT7",
+      "vCPU": "8"
+    },
+    {
+      "Instance Family": "General purpose",
+      "Instance Type": "m6i.large",
+      "License Model": "No License required",
+      "Location": "Asia Pacific (Mumbai)",
+      "Memory": "8 GiB",
+      "Network Performance": "Up to 12500 Megabit",
+      "Operating System": "Linux",
+      "Pre Installed S/W": "NA",
+      "Storage": "EBS only",
+      "plc:InstanceFamily": "General Purpose",
+      "plc:OperatingSystem": "Linux",
+      "price": "0.1010000000",
+      "rateCode": "94RESZ9HYKGA3SM6.JRTCKXETXF.6YS6EN2CT7",
+      "vCPU": "2"
+    },
+    {
+      "Instance Family": "General purpose",
+      "Instance Type": "m6i.xlarge",
+      "License Model": "No License required",
+      "Location": "Asia Pacific (Mumbai)",
+      "Memory": "16 GiB",
+      "Network Performance": "Up to 12500 Megabit",
+      "Operating System": "Linux",
+      "Pre Installed S/W": "NA",
+      "Storage": "EBS only",
+      "plc:InstanceFamily": "General Purpose",
+      "plc:OperatingSystem": "Linux",
+      "price": "0.2020000000",
+      "rateCode": "AHVK7YXNGSZYXKQ5.JRTCKXETXF.6YS6EN2CT7",
+      "vCPU": "4"
+    }
+  ],
+  "source_sha256": "13f50c4e9917e73e1ee44a36a750468f60a580953b719d24a2b534de72f18010",
+  "source_url": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/ec2/USD/current/ec2-ondemand-without-sec-sel/Asia%20Pacific%20(Mumbai)/Linux/index.json",
+  "source_version": "2026-10-07T16:54:08Z"
+}

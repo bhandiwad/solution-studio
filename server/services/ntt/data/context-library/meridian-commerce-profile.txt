@@ -1,0 +1,8 @@
+Meridian Retail — commerce resilience profile
+Planning account profile for solution exploration. These are illustrative account preferences, not a customer-approved SLA or a compliance attestation.
+The commerce platform has partner APIs, checkout and back-office workloads. Prefer separate partner ingress/DMZ, application, data, management and backup zones. Do not add a database product unless it is requested or already part of the saved inventory.
+Sale events can require eight times normal traffic. Consider application scaling and load-balancer capacity; baseline infrastructure alone does not establish peak throughput.
+The assumed production change freeze runs from 15 September to 15 November. Propose a pilot and cutover before that window, or flag a requested October production migration as a conflict needing customer approval.
+For checkout, the planning objectives are 99.95% availability, RPO 15 minutes and RTO one hour with Mumbai primary and Bengaluru recovery, all in India. These are targets to validate, not contractual guarantees. If a deal says no DR, keep that exclusion and highlight the gap against this profile.
+The security preference is five years of searchable audit evidence, with a separate archive tier for older logs. Storage sizing, retention cost and any PCI-DSS assertion require review; the profile itself proves no certification.
+The account includes Chennai internet connectivity. Do not assume that circuit supplies a new Mumbai deployment without checking location and bandwidth.

@@ -1,0 +1,168 @@
+{
+  "version": "2026-10-08",
+  "usage": "Architecture diagrams only. Fixed local source assets; no runtime icon downloads.",
+  "sources": {
+    "aws": {
+      "page": "https://aws.amazon.com/architecture/icons/",
+      "archive_sha256": "d2d166c453526471749d520e0db022c459abef759d2946cf2dd1d1c992dc6526",
+      "source_asset_policy": "Unmodified provider architecture SVG, used only to identify the provider service in diagrams."
+    },
+    "azure": {
+      "page": "https://learn.microsoft.com/en-us/azure/architecture/icons/",
+      "archive_sha256": "921594ccd1bf3d9c0a1bd7b6d924e050551a59342f2b353bb74bdcf761c35141",
+      "source_asset_policy": "Unmodified provider architecture SVG, used only to identify the provider service in diagrams."
+    },
+    "gcp": {
+      "page": "https://cloud.google.com/icons",
+      "archive_sha256": "a6d9d7921758042538b462f03cf64614c2cebd96743b3ed63580a769fc7de3e9",
+      "source_asset_policy": "Unmodified provider architecture SVG, used only to identify the provider service in diagrams."
+    },
+    "patternfly": {
+      "page": "https://github.com/patternfly/patternfly",
+      "source": "https://github.com/patternfly/patternfly/blob/main/src/icons/definitions/pficons.mjs",
+      "git_blob": "b942e2d2e3559197a02567789fed2cfe3fc57ee1",
+      "license_file": "PATTERNFLY-LICENSE.txt",
+      "transformation": "Original path data wrapped in SVG using the original viewBox and a fixed foreground color."
+    }
+  },
+  "files": {
+    "aws-compute.svg": {
+      "provider": "aws",
+      "archive_path": "Architecture-Service-Icons_07312026/Arch_Compute/64/Arch_Amazon-EC2_64.svg",
+      "sha256": "5a7a0cef7a9f44ccdd544564ce9076abec3024090be0d6454504c49d149ce9ec"
+    },
+    "aws-network.svg": {
+      "provider": "aws",
+      "archive_path": "Architecture-Service-Icons_07312026/Arch_Networking-Content-Delivery/64/Arch_Amazon-Virtual-Private-Cloud_64.svg",
+      "sha256": "4a2c292527ce28a95d9038ab7e6be818751ffef0a91aabb5de2e61045150a98d"
+    },
+    "aws-identity.svg": {
+      "provider": "aws",
+      "archive_path": "Architecture-Service-Icons_07312026/Arch_Security-Identity/64/Arch_AWS-Identity-and-Access-Management_64.svg",
+      "sha256": "3135793557c065d0481a3985ccc0574b36278d56a2e2c5d59107d0d28f51b827"
+    },
+    "aws-keys.svg": {
+      "provider": "aws",
+      "archive_path": "Architecture-Service-Icons_07312026/Arch_Security-Identity/64/Arch_AWS-Key-Management-Service_64.svg",
+      "sha256": "5b3ed298ae380707f77ca21c2f417d0a7a36e70e59bfe9a5d8f281b8447ae750"
+    },
+    "aws-logging.svg": {
+      "provider": "aws",
+      "archive_path": "Architecture-Service-Icons_07312026/Arch_Management-Tools/64/Arch_AWS-CloudTrail_64.svg",
+      "sha256": "3c033073892a1a8d0fdc4fccfafa17c03939353f047ed596b08bf63e6521a9db"
+    },
+    "aws-backup.svg": {
+      "provider": "aws",
+      "archive_path": "Architecture-Service-Icons_07312026/Arch_Storage/64/Arch_AWS-Backup_64.svg",
+      "sha256": "edd0a9be3690f4a122939cd22bf7e7773c84ed8181ce8ab0f5159d4c5c1b41a8"
+    },
+    "aws-load-balancer.svg": {
+      "provider": "aws",
+      "archive_path": "Architecture-Service-Icons_07312026/Arch_Networking-Content-Delivery/64/Arch_Elastic-Load-Balancing_64.svg",
+      "sha256": "eaaf3465e26d6e7cfae47d2da7bb8d727fe1bd3a118ed06614349e07039f8caa"
+    },
+    "azure-compute.svg": {
+      "provider": "azure",
+      "archive_path": "Azure_Public_Service_Icons/Icons/compute/10021-icon-service-Virtual-Machine.svg",
+      "sha256": "092d18ffadec9ec0e5af129186dc7bc2a80544011e55f965604ed4b13873e0fc"
+    },
+    "azure-network.svg": {
+      "provider": "azure",
+      "archive_path": "Azure_Public_Service_Icons/Icons/networking/10061-icon-service-Virtual-Networks.svg",
+      "sha256": "64a5e75ecef2f9f69067faa2eb131266cb8f2858706f8ab74bfea5ad0d98b14d"
+    },
+    "azure-keys.svg": {
+      "provider": "azure",
+      "archive_path": "Azure_Public_Service_Icons/Icons/security/10245-icon-service-Key-Vaults.svg",
+      "sha256": "712b426f54f0fc50d0816dc79df709daa7ac5f93ccaf4e9b3527f627f6e9ad97"
+    },
+    "azure-logging.svg": {
+      "provider": "azure",
+      "archive_path": "Azure_Public_Service_Icons/Icons/management + governance/00007-icon-service-Activity-Log.svg",
+      "sha256": "f287313f4d3061fdad47a8c0d539c6432d98874e720ed4228e16915f08c7d69a"
+    },
+    "azure-backup.svg": {
+      "provider": "azure",
+      "archive_path": "Azure_Public_Service_Icons/Icons/other/02360-icon-service-Azure-Backup-Center.svg",
+      "sha256": "359d04ca375e97b668576085a95e991fe61a58bd1a08885378f15b0916a31627"
+    },
+    "azure-load-balancer.svg": {
+      "provider": "azure",
+      "archive_path": "Azure_Public_Service_Icons/Icons/networking/10062-icon-service-Load-Balancers.svg",
+      "sha256": "169edfa4edbc0cab6fdc1eef9243925588504a16f7729734e0e2161a9ca1d16c"
+    },
+    "azure-bastion.svg": {
+      "provider": "azure",
+      "archive_path": "Azure_Public_Service_Icons/Icons/networking/02422-icon-service-Bastions.svg",
+      "sha256": "7d3c33e355b9e180bb96491492ff856e379c27b3e7920526e2552c9b1593d3cb"
+    },
+    "azure-account.svg": {
+      "provider": "azure",
+      "archive_path": "Azure_Public_Service_Icons/Icons/general/10002-icon-service-Subscriptions.svg",
+      "sha256": "d69843a70bd38eefa5b70a4d0b803502f95cdf061c59aed48b435170a15919b4"
+    },
+    "gcp-compute.svg": {
+      "provider": "gcp",
+      "archive_path": "compute_engine/compute_engine.svg",
+      "sha256": "080178278d06fc5f87e180e8066a212c5d75236e2d11aaf02d40ce31756872a7"
+    },
+    "gcp-network.svg": {
+      "provider": "gcp",
+      "archive_path": "virtual_private_cloud/virtual_private_cloud.svg",
+      "sha256": "68ea0f50027d41b4a2733b3cbd7d1ecb825f0fbe230f64ff31bc9c97e22a79b4"
+    },
+    "gcp-keys.svg": {
+      "provider": "gcp",
+      "archive_path": "key_management_service/key_management_service.svg",
+      "sha256": "036eeb3ddef1f08b8e799dc421a640d67632e0c6404edd290817e84b904eaa58"
+    },
+    "gcp-identity.svg": {
+      "provider": "gcp",
+      "archive_path": "identity_and_access_management/identity_and_access_management.svg",
+      "sha256": "16642a394d5eb28be4ea688870dd6cbbcb943b14a1360ce09ba3a03d561fc1eb"
+    },
+    "gcp-logging.svg": {
+      "provider": "gcp",
+      "archive_path": "cloud_logging/cloud_logging.svg",
+      "sha256": "f7fdd93a1847fdebf174c78cce418fac52198be72893116e7787ca3e1659cf38"
+    },
+    "gcp-egress.svg": {
+      "provider": "gcp",
+      "archive_path": "cloud_nat/cloud_nat.svg",
+      "sha256": "88428f716fe11510dfadf80e5fb356d3d62dac524705553df19a8c82064a00dc"
+    },
+    "gcp-load-balancer.svg": {
+      "provider": "gcp",
+      "archive_path": "cloud_load_balancing/cloud_load_balancing.svg",
+      "sha256": "ea8974dc8766309a616bc10c09c0f630c0ff6a5bb1e9664cc17c4fb1ec29ef11"
+    },
+    "server.svg": {
+      "provider": "patternfly",
+      "sha256": "d7b74d1dd83dbd157e298afc56ffb1c699862bd00a38a2754e429db1d1df3a16"
+    },
+    "database.svg": {
+      "provider": "patternfly",
+      "sha256": "5086b50b452d239d585f938d0f222d6c81b6bb2de47aafe0533661169787af44"
+    },
+    "openshift.svg": {
+      "provider": "patternfly",
+      "sha256": "36cd9868bf3579aba00b62ea7f9cd5be23194e17bbb9eb437cf0869a5ea7999d"
+    },
+    "network.svg": {
+      "provider": "patternfly",
+      "sha256": "2f0eb97e9ac3cb191ac02939db845d49dcd4e069d51df5fcaf021cb049fe74dd"
+    },
+    "monitoring.svg": {
+      "provider": "patternfly",
+      "sha256": "94bb058136a62a294e762fb30b1b3c56344049a7fe63a4214cb67acb83789698"
+    },
+    "key.svg": {
+      "provider": "patternfly",
+      "sha256": "81772a097822b4413be44616d46f9e484a32ba03e9752821045e3a5f5d2b37d9"
+    },
+    "virtual-machine.svg": {
+      "provider": "patternfly",
+      "sha256": "07e4ea9d926307d917aa79afaac8c6bd49f70bdb57c18840178c20dc028bd70e"
+    }
+  }
+}

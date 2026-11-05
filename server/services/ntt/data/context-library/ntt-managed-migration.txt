@@ -1,0 +1,7 @@
+NTT managed migration — delivery planning guide
+Planning reference, not a signed statement of work or proof of delivery capability.
+NTT-managed infrastructure and guest operating systems are the starting operating model. Treat RHEL 9 as managed under the workspace baseline; support entitlement still needs commercial mapping.
+A migration plan should include inventory validation, application dependency discovery, a pilot wave, application-owner acceptance, backup verification, a cutover window, rollback criteria and post-cutover monitoring.
+Backup coverage and DR are separate decisions. Agree retention and restore testing; a successful backup is not proof that the recovery-time objective can be achieved.
+For production changes, compare the proposed cutover with the customer's change freeze and allowed maintenance window. If these are incompatible, flag the conflict and ask for a different window rather than assume approval.
+Managed services scope should identify monitoring, patching, backup operations, incident response, access administration and customer-owned application tasks. Response targets are proposed until service terms are approved.

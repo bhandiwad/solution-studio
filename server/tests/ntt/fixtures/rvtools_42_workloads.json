@@ -1,0 +1,2065 @@
+{
+  "source": "Allow-listed generic workloads and source datastore/licence labels from RVTools_export_sample.xlsx; no licence keys or target platform objects.",
+  "summary": {
+    "workloads": 42,
+    "vcpu": 170,
+    "ram_gib": 420,
+    "disk_gib": 15164,
+    "environments": {
+      "nonproduction": 12,
+      "production": 28,
+      "template": 2
+    },
+    "networks": {
+      "VLAN10-Mgmt": 8,
+      "VLAN100-Web": 4,
+      "VLAN110-App": 15,
+      "VLAN120-DB": 3,
+      "VLAN200-Dev": 4,
+      "VLAN210-Test": 8
+    },
+    "incomplete": false
+  },
+  "workloads": [
+    {
+      "name": "prd-web-01",
+      "vcpu": 2,
+      "ram_gib": 4,
+      "disk_gib": 60,
+      "guest_os": "Red Hat Enterprise Linux 8 (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-Prod",
+      "id": "workload-8469c710ab50ca15",
+      "target": "openshift_virtualization",
+      "source_row": 2,
+      "environment": "production",
+      "environment_label": "PRD",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Production",
+      "networks": [
+        {
+          "name": "VLAN100-Web",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "100",
+          "vlan_hint": "100",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 2
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-c7ac6349c98ea853",
+          "datastore_name": "DS-PROD-VSAN",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 60,
+          "source": "vDisk",
+          "source_row": 2
+        }
+      ]
+    },
+    {
+      "name": "prd-app-02",
+      "vcpu": 4,
+      "ram_gib": 8,
+      "disk_gib": 180,
+      "guest_os": "Red Hat Enterprise Linux 9 (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-Prod",
+      "id": "workload-ce679a91856b5254",
+      "target": "openshift_virtualization",
+      "source_row": 3,
+      "environment": "production",
+      "environment_label": "PRD",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Production",
+      "networks": [
+        {
+          "name": "VLAN110-App",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "110",
+          "vlan_hint": "110",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 3
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-8469c710ab50ca15",
+          "datastore_name": "DS-PROD-VMFS01",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 80,
+          "source": "vDisk",
+          "source_row": 3
+        },
+        {
+          "datastore_id": "datastore-8469c710ab50ca15",
+          "datastore_name": "DS-PROD-VMFS01",
+          "disk_label": "Hard disk 2",
+          "allocated_gib": 100,
+          "source": "vDisk",
+          "source_row": 4
+        }
+      ]
+    },
+    {
+      "name": "prd-sql-03",
+      "vcpu": 8,
+      "ram_gib": 32,
+      "disk_gib": 900,
+      "guest_os": "Microsoft Windows Server 2022 (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-Prod",
+      "id": "workload-c7ac6349c98ea853",
+      "target": "openshift_virtualization",
+      "source_row": 4,
+      "environment": "production",
+      "environment_label": "PRD",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Production",
+      "networks": [
+        {
+          "name": "VLAN120-DB",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "120",
+          "vlan_hint": "120",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 4
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-8469c710ab50ca15",
+          "datastore_name": "DS-PROD-VMFS01",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 100,
+          "source": "vDisk",
+          "source_row": 5
+        },
+        {
+          "datastore_id": "datastore-8469c710ab50ca15",
+          "datastore_name": "DS-PROD-VMFS01",
+          "disk_label": "Hard disk 2",
+          "allocated_gib": 200,
+          "source": "vDisk",
+          "source_row": 6
+        },
+        {
+          "datastore_id": "datastore-8469c710ab50ca15",
+          "datastore_name": "DS-PROD-VMFS01",
+          "disk_label": "Hard disk 3",
+          "allocated_gib": 500,
+          "source": "vDisk",
+          "source_row": 7
+        },
+        {
+          "datastore_id": "datastore-8469c710ab50ca15",
+          "datastore_name": "DS-PROD-VMFS01",
+          "disk_label": "Hard disk 4",
+          "allocated_gib": 100,
+          "source": "vDisk",
+          "source_row": 8
+        }
+      ]
+    },
+    {
+      "name": "prd-dc-04",
+      "vcpu": 2,
+      "ram_gib": 8,
+      "disk_gib": 80,
+      "guest_os": "Microsoft Windows Server 2022 (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-Prod",
+      "id": "workload-356894f0757ddfa5",
+      "target": "openshift_virtualization",
+      "source_row": 5,
+      "environment": "production",
+      "environment_label": "PRD",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Production",
+      "networks": [
+        {
+          "name": "VLAN10-Mgmt",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "10",
+          "vlan_hint": "10",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 5
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-8469c710ab50ca15",
+          "datastore_name": "DS-PROD-VMFS01",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 80,
+          "source": "vDisk",
+          "source_row": 9
+        }
+      ]
+    },
+    {
+      "name": "prd-file-05",
+      "vcpu": 4,
+      "ram_gib": 8,
+      "disk_gib": 2128,
+      "guest_os": "Microsoft Windows Server 2019 (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-Prod",
+      "id": "workload-11afa1e4dec4e852",
+      "target": "openshift_virtualization",
+      "source_row": 6,
+      "environment": "production",
+      "environment_label": "PRD",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Production",
+      "networks": [
+        {
+          "name": "VLAN110-App",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "110",
+          "vlan_hint": "110",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 6
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-ce679a91856b5254",
+          "datastore_name": "DS-PROD-VMFS02",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 80,
+          "source": "vDisk",
+          "source_row": 10
+        },
+        {
+          "datastore_id": "datastore-ce679a91856b5254",
+          "datastore_name": "DS-PROD-VMFS02",
+          "disk_label": "Hard disk 2",
+          "allocated_gib": 2048,
+          "source": "vDisk",
+          "source_row": 11
+        }
+      ]
+    },
+    {
+      "name": "prd-k8s-06",
+      "vcpu": 8,
+      "ram_gib": 16,
+      "disk_gib": 370,
+      "guest_os": "Ubuntu Linux (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-Prod",
+      "id": "workload-8bdb2f2f1b46c767",
+      "target": "openshift_virtualization",
+      "source_row": 7,
+      "environment": "production",
+      "environment_label": "PRD",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Production",
+      "networks": [
+        {
+          "name": "VLAN110-App",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "110",
+          "vlan_hint": "110",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 7
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-c7ac6349c98ea853",
+          "datastore_name": "DS-PROD-VSAN",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 120,
+          "source": "vDisk",
+          "source_row": 12
+        },
+        {
+          "datastore_id": "datastore-c7ac6349c98ea853",
+          "datastore_name": "DS-PROD-VSAN",
+          "disk_label": "Hard disk 2",
+          "allocated_gib": 250,
+          "source": "vDisk",
+          "source_row": 13
+        }
+      ]
+    },
+    {
+      "name": "prd-jump-07",
+      "vcpu": 2,
+      "ram_gib": 4,
+      "disk_gib": 80,
+      "guest_os": "Microsoft Windows Server 2012 (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-Prod",
+      "id": "workload-af44d31ac8b20a9b",
+      "target": "openshift_virtualization",
+      "source_row": 8,
+      "environment": "production",
+      "environment_label": "PRD",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Production",
+      "networks": [
+        {
+          "name": "VLAN10-Mgmt",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "10",
+          "vlan_hint": "10",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 8
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-8469c710ab50ca15",
+          "datastore_name": "DS-PROD-VMFS01",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 80,
+          "source": "vDisk",
+          "source_row": 14
+        }
+      ]
+    },
+    {
+      "name": "prd-mq-08",
+      "vcpu": 4,
+      "ram_gib": 8,
+      "disk_gib": 260,
+      "guest_os": "SUSE Linux Enterprise 15 (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-Prod",
+      "id": "workload-950eaac2a6021fc0",
+      "target": "openshift_virtualization",
+      "source_row": 9,
+      "environment": "production",
+      "environment_label": "PRD",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Production",
+      "networks": [
+        {
+          "name": "VLAN110-App",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "110",
+          "vlan_hint": "110",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 9
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-c7ac6349c98ea853",
+          "datastore_name": "DS-PROD-VSAN",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 60,
+          "source": "vDisk",
+          "source_row": 15
+        },
+        {
+          "datastore_id": "datastore-c7ac6349c98ea853",
+          "datastore_name": "DS-PROD-VSAN",
+          "disk_label": "Hard disk 2",
+          "allocated_gib": 200,
+          "source": "vDisk",
+          "source_row": 16
+        }
+      ]
+    },
+    {
+      "name": "prd-dev-09",
+      "vcpu": 2,
+      "ram_gib": 8,
+      "disk_gib": 100,
+      "guest_os": "SUSE Linux Enterprise 15 (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-Prod",
+      "id": "workload-63767ff5b3a8ff48",
+      "target": "openshift_virtualization",
+      "source_row": 10,
+      "environment": "production",
+      "environment_label": "PRD",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Production",
+      "networks": [
+        {
+          "name": "VLAN110-App",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "110",
+          "vlan_hint": "110",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 10
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-c7ac6349c98ea853",
+          "datastore_name": "DS-PROD-VSAN",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 100,
+          "source": "vDisk",
+          "source_row": 17
+        }
+      ]
+    },
+    {
+      "name": "prd-web-10",
+      "vcpu": 2,
+      "ram_gib": 4,
+      "disk_gib": 60,
+      "guest_os": "Microsoft Windows Server 2016 (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-Prod",
+      "id": "workload-a3e1877530c4f201",
+      "target": "openshift_virtualization",
+      "source_row": 11,
+      "environment": "production",
+      "environment_label": "PRD",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Production",
+      "networks": [
+        {
+          "name": "VLAN100-Web",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "100",
+          "vlan_hint": "100",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 11
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-ce679a91856b5254",
+          "datastore_name": "DS-PROD-VMFS02",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 60,
+          "source": "vDisk",
+          "source_row": 18
+        }
+      ]
+    },
+    {
+      "name": "prd-app-11",
+      "vcpu": 4,
+      "ram_gib": 8,
+      "disk_gib": 180,
+      "guest_os": "Microsoft Windows Server 2012 (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-Prod",
+      "id": "workload-f33a6e938a5e9df3",
+      "target": "openshift_virtualization",
+      "source_row": 12,
+      "environment": "production",
+      "environment_label": "PRD",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Production",
+      "networks": [
+        {
+          "name": "VLAN110-App",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "110",
+          "vlan_hint": "110",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 12
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-ce679a91856b5254",
+          "datastore_name": "DS-PROD-VMFS02",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 80,
+          "source": "vDisk",
+          "source_row": 19
+        },
+        {
+          "datastore_id": "datastore-ce679a91856b5254",
+          "datastore_name": "DS-PROD-VMFS02",
+          "disk_label": "Hard disk 2",
+          "allocated_gib": 100,
+          "source": "vDisk",
+          "source_row": 20
+        }
+      ]
+    },
+    {
+      "name": "prd-sql-12",
+      "vcpu": 8,
+      "ram_gib": 32,
+      "disk_gib": 900,
+      "guest_os": "Microsoft Windows Server 2016 (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-Prod",
+      "id": "workload-38c882f664c7f3ed",
+      "target": "openshift_virtualization",
+      "source_row": 13,
+      "environment": "production",
+      "environment_label": "PRD",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Production",
+      "networks": [
+        {
+          "name": "VLAN120-DB",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "120",
+          "vlan_hint": "120",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 13
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-8469c710ab50ca15",
+          "datastore_name": "DS-PROD-VMFS01",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 100,
+          "source": "vDisk",
+          "source_row": 21
+        },
+        {
+          "datastore_id": "datastore-8469c710ab50ca15",
+          "datastore_name": "DS-PROD-VMFS01",
+          "disk_label": "Hard disk 2",
+          "allocated_gib": 200,
+          "source": "vDisk",
+          "source_row": 22
+        },
+        {
+          "datastore_id": "datastore-8469c710ab50ca15",
+          "datastore_name": "DS-PROD-VMFS01",
+          "disk_label": "Hard disk 3",
+          "allocated_gib": 500,
+          "source": "vDisk",
+          "source_row": 23
+        },
+        {
+          "datastore_id": "datastore-8469c710ab50ca15",
+          "datastore_name": "DS-PROD-VMFS01",
+          "disk_label": "Hard disk 4",
+          "allocated_gib": 100,
+          "source": "vDisk",
+          "source_row": 24
+        }
+      ]
+    },
+    {
+      "name": "prd-dc-13",
+      "vcpu": 2,
+      "ram_gib": 8,
+      "disk_gib": 80,
+      "guest_os": "Microsoft Windows Server 2022 (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-Prod",
+      "id": "workload-470f130e958ed14f",
+      "target": "openshift_virtualization",
+      "source_row": 14,
+      "environment": "production",
+      "environment_label": "PRD",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Production",
+      "networks": [
+        {
+          "name": "VLAN10-Mgmt",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "10",
+          "vlan_hint": "10",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 14
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-ce679a91856b5254",
+          "datastore_name": "DS-PROD-VMFS02",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 80,
+          "source": "vDisk",
+          "source_row": 25
+        }
+      ]
+    },
+    {
+      "name": "prd-file-14",
+      "vcpu": 4,
+      "ram_gib": 8,
+      "disk_gib": 2128,
+      "guest_os": "Microsoft Windows Server 2019 (64-bit)",
+      "power_state": "poweredOff",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-Prod",
+      "id": "workload-ed2faa8e1c654055",
+      "target": "openshift_virtualization",
+      "source_row": 15,
+      "environment": "production",
+      "environment_label": "PRD",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Production",
+      "networks": [
+        {
+          "name": "VLAN110-App",
+          "nic_label": "Network adapter 1",
+          "connected": false,
+          "vlan_id": "110",
+          "vlan_hint": "110",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 15
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-ce679a91856b5254",
+          "datastore_name": "DS-PROD-VMFS02",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 80,
+          "source": "vDisk",
+          "source_row": 26
+        },
+        {
+          "datastore_id": "datastore-ce679a91856b5254",
+          "datastore_name": "DS-PROD-VMFS02",
+          "disk_label": "Hard disk 2",
+          "allocated_gib": 2048,
+          "source": "vDisk",
+          "source_row": 27
+        }
+      ]
+    },
+    {
+      "name": "prd-k8s-15",
+      "vcpu": 8,
+      "ram_gib": 16,
+      "disk_gib": 370,
+      "guest_os": "Red Hat Enterprise Linux 9 (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-Prod",
+      "id": "workload-a2632e6faef85419",
+      "target": "openshift_virtualization",
+      "source_row": 16,
+      "environment": "production",
+      "environment_label": "PRD",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Production",
+      "networks": [
+        {
+          "name": "VLAN110-App",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "110",
+          "vlan_hint": "110",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 16
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-8469c710ab50ca15",
+          "datastore_name": "DS-PROD-VMFS01",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 120,
+          "source": "vDisk",
+          "source_row": 28
+        },
+        {
+          "datastore_id": "datastore-8469c710ab50ca15",
+          "datastore_name": "DS-PROD-VMFS01",
+          "disk_label": "Hard disk 2",
+          "allocated_gib": 250,
+          "source": "vDisk",
+          "source_row": 29
+        }
+      ]
+    },
+    {
+      "name": "prd-jump-16",
+      "vcpu": 2,
+      "ram_gib": 4,
+      "disk_gib": 80,
+      "guest_os": "Microsoft Windows Server 2019 (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-Prod",
+      "id": "workload-12604550bf12b8b6",
+      "target": "openshift_virtualization",
+      "source_row": 17,
+      "environment": "production",
+      "environment_label": "PRD",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Production",
+      "networks": [
+        {
+          "name": "VLAN10-Mgmt",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "10",
+          "vlan_hint": "10",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 17
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-ce679a91856b5254",
+          "datastore_name": "DS-PROD-VMFS02",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 80,
+          "source": "vDisk",
+          "source_row": 30
+        }
+      ]
+    },
+    {
+      "name": "prd-mq-17",
+      "vcpu": 4,
+      "ram_gib": 8,
+      "disk_gib": 260,
+      "guest_os": "Red Hat Enterprise Linux 8 (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-Prod",
+      "id": "workload-67ec4d9ad0b76673",
+      "target": "openshift_virtualization",
+      "source_row": 18,
+      "environment": "production",
+      "environment_label": "PRD",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Production",
+      "networks": [
+        {
+          "name": "VLAN110-App",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "110",
+          "vlan_hint": "110",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 18
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-c7ac6349c98ea853",
+          "datastore_name": "DS-PROD-VSAN",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 60,
+          "source": "vDisk",
+          "source_row": 31
+        },
+        {
+          "datastore_id": "datastore-c7ac6349c98ea853",
+          "datastore_name": "DS-PROD-VSAN",
+          "disk_label": "Hard disk 2",
+          "allocated_gib": 200,
+          "source": "vDisk",
+          "source_row": 32
+        }
+      ]
+    },
+    {
+      "name": "prd-dev-18",
+      "vcpu": 2,
+      "ram_gib": 8,
+      "disk_gib": 100,
+      "guest_os": "Microsoft Windows Server 2019 (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-Prod",
+      "id": "workload-1fbc66bfa4fc3293",
+      "target": "openshift_virtualization",
+      "source_row": 19,
+      "environment": "production",
+      "environment_label": "PRD",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Production",
+      "networks": [
+        {
+          "name": "VLAN110-App",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "110",
+          "vlan_hint": "110",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 19
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-c7ac6349c98ea853",
+          "datastore_name": "DS-PROD-VSAN",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 100,
+          "source": "vDisk",
+          "source_row": 33
+        }
+      ]
+    },
+    {
+      "name": "prd-web-19",
+      "vcpu": 2,
+      "ram_gib": 4,
+      "disk_gib": 60,
+      "guest_os": "Ubuntu Linux (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-Prod",
+      "id": "workload-2c5e9a96df328bbe",
+      "target": "openshift_virtualization",
+      "source_row": 20,
+      "environment": "production",
+      "environment_label": "PRD",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Production",
+      "networks": [
+        {
+          "name": "VLAN100-Web",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "100",
+          "vlan_hint": "100",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 20
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-c7ac6349c98ea853",
+          "datastore_name": "DS-PROD-VSAN",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 60,
+          "source": "vDisk",
+          "source_row": 34
+        }
+      ]
+    },
+    {
+      "name": "prd-app-20",
+      "vcpu": 4,
+      "ram_gib": 8,
+      "disk_gib": 180,
+      "guest_os": "CentOS 7 (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-Prod",
+      "id": "workload-11d6635f393ffdb8",
+      "target": "openshift_virtualization",
+      "source_row": 21,
+      "environment": "production",
+      "environment_label": "PRD",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Production",
+      "networks": [
+        {
+          "name": "VLAN110-App",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "110",
+          "vlan_hint": "110",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 21
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-8469c710ab50ca15",
+          "datastore_name": "DS-PROD-VMFS01",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 80,
+          "source": "vDisk",
+          "source_row": 35
+        },
+        {
+          "datastore_id": "datastore-8469c710ab50ca15",
+          "datastore_name": "DS-PROD-VMFS01",
+          "disk_label": "Hard disk 2",
+          "allocated_gib": 100,
+          "source": "vDisk",
+          "source_row": 36
+        }
+      ]
+    },
+    {
+      "name": "prd-sql-21",
+      "vcpu": 8,
+      "ram_gib": 32,
+      "disk_gib": 900,
+      "guest_os": "Microsoft Windows Server 2019 (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-Prod",
+      "id": "workload-264d2671ef1cb318",
+      "target": "openshift_virtualization",
+      "source_row": 22,
+      "environment": "production",
+      "environment_label": "PRD",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Production",
+      "networks": [
+        {
+          "name": "VLAN120-DB",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "120",
+          "vlan_hint": "120",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 22
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-8469c710ab50ca15",
+          "datastore_name": "DS-PROD-VMFS01",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 100,
+          "source": "vDisk",
+          "source_row": 37
+        },
+        {
+          "datastore_id": "datastore-8469c710ab50ca15",
+          "datastore_name": "DS-PROD-VMFS01",
+          "disk_label": "Hard disk 2",
+          "allocated_gib": 200,
+          "source": "vDisk",
+          "source_row": 38
+        },
+        {
+          "datastore_id": "datastore-8469c710ab50ca15",
+          "datastore_name": "DS-PROD-VMFS01",
+          "disk_label": "Hard disk 3",
+          "allocated_gib": 500,
+          "source": "vDisk",
+          "source_row": 39
+        },
+        {
+          "datastore_id": "datastore-8469c710ab50ca15",
+          "datastore_name": "DS-PROD-VMFS01",
+          "disk_label": "Hard disk 4",
+          "allocated_gib": 100,
+          "source": "vDisk",
+          "source_row": 40
+        }
+      ]
+    },
+    {
+      "name": "prd-dc-22",
+      "vcpu": 2,
+      "ram_gib": 8,
+      "disk_gib": 80,
+      "guest_os": "Microsoft Windows Server 2012 (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-Prod",
+      "id": "workload-aa19ecb5b77d98fe",
+      "target": "openshift_virtualization",
+      "source_row": 23,
+      "environment": "production",
+      "environment_label": "PRD",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Production",
+      "networks": [
+        {
+          "name": "VLAN10-Mgmt",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "10",
+          "vlan_hint": "10",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 23
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-8469c710ab50ca15",
+          "datastore_name": "DS-PROD-VMFS01",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 80,
+          "source": "vDisk",
+          "source_row": 41
+        }
+      ]
+    },
+    {
+      "name": "prd-file-23",
+      "vcpu": 4,
+      "ram_gib": 8,
+      "disk_gib": 2128,
+      "guest_os": "Microsoft Windows Server 2022 (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-Prod",
+      "id": "workload-fa6e267a8639eb09",
+      "target": "openshift_virtualization",
+      "source_row": 24,
+      "environment": "production",
+      "environment_label": "PRD",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Production",
+      "networks": [
+        {
+          "name": "VLAN110-App",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "110",
+          "vlan_hint": "110",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 24
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-8469c710ab50ca15",
+          "datastore_name": "DS-PROD-VMFS01",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 80,
+          "source": "vDisk",
+          "source_row": 42
+        },
+        {
+          "datastore_id": "datastore-8469c710ab50ca15",
+          "datastore_name": "DS-PROD-VMFS01",
+          "disk_label": "Hard disk 2",
+          "allocated_gib": 2048,
+          "source": "vDisk",
+          "source_row": 43
+        }
+      ]
+    },
+    {
+      "name": "prd-k8s-24",
+      "vcpu": 8,
+      "ram_gib": 16,
+      "disk_gib": 370,
+      "guest_os": "CentOS 7 (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-Prod",
+      "id": "workload-fd785edc7147a724",
+      "target": "openshift_virtualization",
+      "source_row": 25,
+      "environment": "production",
+      "environment_label": "PRD",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Production",
+      "networks": [
+        {
+          "name": "VLAN110-App",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "110",
+          "vlan_hint": "110",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 25
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-c7ac6349c98ea853",
+          "datastore_name": "DS-PROD-VSAN",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 120,
+          "source": "vDisk",
+          "source_row": 44
+        },
+        {
+          "datastore_id": "datastore-c7ac6349c98ea853",
+          "datastore_name": "DS-PROD-VSAN",
+          "disk_label": "Hard disk 2",
+          "allocated_gib": 250,
+          "source": "vDisk",
+          "source_row": 45
+        }
+      ]
+    },
+    {
+      "name": "prd-jump-25",
+      "vcpu": 2,
+      "ram_gib": 4,
+      "disk_gib": 80,
+      "guest_os": "Microsoft Windows Server 2019 (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-Prod",
+      "id": "workload-648dbb5486178b91",
+      "target": "openshift_virtualization",
+      "source_row": 26,
+      "environment": "production",
+      "environment_label": "PRD",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Production",
+      "networks": [
+        {
+          "name": "VLAN10-Mgmt",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "10",
+          "vlan_hint": "10",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 26
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-8469c710ab50ca15",
+          "datastore_name": "DS-PROD-VMFS01",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 80,
+          "source": "vDisk",
+          "source_row": 46
+        }
+      ]
+    },
+    {
+      "name": "prd-mq-26",
+      "vcpu": 4,
+      "ram_gib": 8,
+      "disk_gib": 260,
+      "guest_os": "Red Hat Enterprise Linux 9 (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-Prod",
+      "id": "workload-73ca74c8f5384f73",
+      "target": "openshift_virtualization",
+      "source_row": 27,
+      "environment": "production",
+      "environment_label": "PRD",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Production",
+      "networks": [
+        {
+          "name": "VLAN110-App",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "110",
+          "vlan_hint": "110",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 27
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-ce679a91856b5254",
+          "datastore_name": "DS-PROD-VMFS02",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 60,
+          "source": "vDisk",
+          "source_row": 47
+        },
+        {
+          "datastore_id": "datastore-ce679a91856b5254",
+          "datastore_name": "DS-PROD-VMFS02",
+          "disk_label": "Hard disk 2",
+          "allocated_gib": 200,
+          "source": "vDisk",
+          "source_row": 48
+        }
+      ]
+    },
+    {
+      "name": "prd-dev-27",
+      "vcpu": 2,
+      "ram_gib": 8,
+      "disk_gib": 100,
+      "guest_os": "Microsoft Windows Server 2022 (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-Prod",
+      "id": "workload-81cf08f50b1c0253",
+      "target": "openshift_virtualization",
+      "source_row": 28,
+      "environment": "production",
+      "environment_label": "PRD",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Production",
+      "networks": [
+        {
+          "name": "VLAN110-App",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "110",
+          "vlan_hint": "110",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 28
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-ce679a91856b5254",
+          "datastore_name": "DS-PROD-VMFS02",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 100,
+          "source": "vDisk",
+          "source_row": 49
+        }
+      ]
+    },
+    {
+      "name": "prd-web-28",
+      "vcpu": 2,
+      "ram_gib": 4,
+      "disk_gib": 60,
+      "guest_os": "Ubuntu Linux (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-Prod",
+      "id": "workload-92af202fe650e79a",
+      "target": "openshift_virtualization",
+      "source_row": 29,
+      "environment": "production",
+      "environment_label": "PRD",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Production",
+      "networks": [
+        {
+          "name": "VLAN100-Web",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "100",
+          "vlan_hint": "100",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 29
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-c7ac6349c98ea853",
+          "datastore_name": "DS-PROD-VSAN",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 60,
+          "source": "vDisk",
+          "source_row": 50
+        }
+      ]
+    },
+    {
+      "name": "dev-k8s-01",
+      "vcpu": 8,
+      "ram_gib": 16,
+      "disk_gib": 370,
+      "guest_os": "SUSE Linux Enterprise 15 (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-NonProd",
+      "id": "workload-c1cbb640e5196427",
+      "target": "openshift_virtualization",
+      "source_row": 30,
+      "environment": "nonproduction",
+      "environment_label": "DEV",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Development",
+      "networks": [
+        {
+          "name": "VLAN210-Test",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "210",
+          "vlan_hint": "210",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 30
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-356894f0757ddfa5",
+          "datastore_name": "DS-DEV-NFS01",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 120,
+          "source": "vDisk",
+          "source_row": 51
+        },
+        {
+          "datastore_id": "datastore-356894f0757ddfa5",
+          "datastore_name": "DS-DEV-NFS01",
+          "disk_label": "Hard disk 2",
+          "allocated_gib": 250,
+          "source": "vDisk",
+          "source_row": 52
+        }
+      ]
+    },
+    {
+      "name": "dev-k8s-02",
+      "vcpu": 8,
+      "ram_gib": 16,
+      "disk_gib": 370,
+      "guest_os": "Red Hat Enterprise Linux 9 (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-NonProd",
+      "id": "workload-382a41a0d87e7be7",
+      "target": "openshift_virtualization",
+      "source_row": 31,
+      "environment": "nonproduction",
+      "environment_label": "DEV",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Development",
+      "networks": [
+        {
+          "name": "VLAN210-Test",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "210",
+          "vlan_hint": "210",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 31
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-356894f0757ddfa5",
+          "datastore_name": "DS-DEV-NFS01",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 120,
+          "source": "vDisk",
+          "source_row": 53
+        },
+        {
+          "datastore_id": "datastore-356894f0757ddfa5",
+          "datastore_name": "DS-DEV-NFS01",
+          "disk_label": "Hard disk 2",
+          "allocated_gib": 250,
+          "source": "vDisk",
+          "source_row": 54
+        }
+      ]
+    },
+    {
+      "name": "dev-web-03",
+      "vcpu": 2,
+      "ram_gib": 4,
+      "disk_gib": 60,
+      "guest_os": "Microsoft Windows Server 2022 (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-NonProd",
+      "id": "workload-b310c1ec3e8938ab",
+      "target": "openshift_virtualization",
+      "source_row": 32,
+      "environment": "nonproduction",
+      "environment_label": "DEV",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Development",
+      "networks": [
+        {
+          "name": "VLAN200-Dev",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "200",
+          "vlan_hint": "200",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 32
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-356894f0757ddfa5",
+          "datastore_name": "DS-DEV-NFS01",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 60,
+          "source": "vDisk",
+          "source_row": 55
+        }
+      ]
+    },
+    {
+      "name": "dev-web-04",
+      "vcpu": 2,
+      "ram_gib": 4,
+      "disk_gib": 60,
+      "guest_os": "SUSE Linux Enterprise 15 (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-NonProd",
+      "id": "workload-78ac7559c9d431f3",
+      "target": "openshift_virtualization",
+      "source_row": 33,
+      "environment": "nonproduction",
+      "environment_label": "DEV",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Development",
+      "networks": [
+        {
+          "name": "VLAN200-Dev",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "200",
+          "vlan_hint": "200",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 33
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-356894f0757ddfa5",
+          "datastore_name": "DS-DEV-NFS01",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 60,
+          "source": "vDisk",
+          "source_row": 56
+        }
+      ]
+    },
+    {
+      "name": "dev-k8s-05",
+      "vcpu": 8,
+      "ram_gib": 16,
+      "disk_gib": 370,
+      "guest_os": "Microsoft Windows Server 2016 (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-NonProd",
+      "id": "workload-d3d3ecec77066700",
+      "target": "openshift_virtualization",
+      "source_row": 34,
+      "environment": "nonproduction",
+      "environment_label": "DEV",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Development",
+      "networks": [
+        {
+          "name": "VLAN210-Test",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "210",
+          "vlan_hint": "210",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 34
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-356894f0757ddfa5",
+          "datastore_name": "DS-DEV-NFS01",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 120,
+          "source": "vDisk",
+          "source_row": 57
+        },
+        {
+          "datastore_id": "datastore-356894f0757ddfa5",
+          "datastore_name": "DS-DEV-NFS01",
+          "disk_label": "Hard disk 2",
+          "allocated_gib": 250,
+          "source": "vDisk",
+          "source_row": 58
+        }
+      ]
+    },
+    {
+      "name": "dev-dev-06",
+      "vcpu": 2,
+      "ram_gib": 8,
+      "disk_gib": 100,
+      "guest_os": "Ubuntu Linux (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-NonProd",
+      "id": "workload-c7b533eebe4a6742",
+      "target": "openshift_virtualization",
+      "source_row": 35,
+      "environment": "nonproduction",
+      "environment_label": "DEV",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Development",
+      "networks": [
+        {
+          "name": "VLAN210-Test",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "210",
+          "vlan_hint": "210",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 35
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-356894f0757ddfa5",
+          "datastore_name": "DS-DEV-NFS01",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 100,
+          "source": "vDisk",
+          "source_row": 59
+        }
+      ]
+    },
+    {
+      "name": "dev-k8s-07",
+      "vcpu": 8,
+      "ram_gib": 16,
+      "disk_gib": 370,
+      "guest_os": "SUSE Linux Enterprise 15 (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-NonProd",
+      "id": "workload-98eb2d63966b7a17",
+      "target": "openshift_virtualization",
+      "source_row": 36,
+      "environment": "nonproduction",
+      "environment_label": "DEV",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Development",
+      "networks": [
+        {
+          "name": "VLAN210-Test",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "210",
+          "vlan_hint": "210",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 36
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-356894f0757ddfa5",
+          "datastore_name": "DS-DEV-NFS01",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 120,
+          "source": "vDisk",
+          "source_row": 60
+        },
+        {
+          "datastore_id": "datastore-356894f0757ddfa5",
+          "datastore_name": "DS-DEV-NFS01",
+          "disk_label": "Hard disk 2",
+          "allocated_gib": 250,
+          "source": "vDisk",
+          "source_row": 61
+        }
+      ]
+    },
+    {
+      "name": "dev-dev-08",
+      "vcpu": 2,
+      "ram_gib": 8,
+      "disk_gib": 100,
+      "guest_os": "SUSE Linux Enterprise 15 (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-NonProd",
+      "id": "workload-60883ca382a5418f",
+      "target": "openshift_virtualization",
+      "source_row": 37,
+      "environment": "nonproduction",
+      "environment_label": "DEV",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Development",
+      "networks": [
+        {
+          "name": "VLAN210-Test",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "210",
+          "vlan_hint": "210",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 37
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-356894f0757ddfa5",
+          "datastore_name": "DS-DEV-NFS01",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 100,
+          "source": "vDisk",
+          "source_row": 62
+        }
+      ]
+    },
+    {
+      "name": "dev-app-09",
+      "vcpu": 4,
+      "ram_gib": 8,
+      "disk_gib": 180,
+      "guest_os": "Microsoft Windows Server 2012 (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-NonProd",
+      "id": "workload-26026e54c57a433d",
+      "target": "openshift_virtualization",
+      "source_row": 38,
+      "environment": "nonproduction",
+      "environment_label": "DEV",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Development",
+      "networks": [
+        {
+          "name": "VLAN210-Test",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "210",
+          "vlan_hint": "210",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 38
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-356894f0757ddfa5",
+          "datastore_name": "DS-DEV-NFS01",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 80,
+          "source": "vDisk",
+          "source_row": 63
+        },
+        {
+          "datastore_id": "datastore-356894f0757ddfa5",
+          "datastore_name": "DS-DEV-NFS01",
+          "disk_label": "Hard disk 2",
+          "allocated_gib": 100,
+          "source": "vDisk",
+          "source_row": 64
+        }
+      ]
+    },
+    {
+      "name": "dev-web-10",
+      "vcpu": 2,
+      "ram_gib": 4,
+      "disk_gib": 60,
+      "guest_os": "Ubuntu Linux (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-NonProd",
+      "id": "workload-d83d4c1561868db4",
+      "target": "openshift_virtualization",
+      "source_row": 39,
+      "environment": "nonproduction",
+      "environment_label": "DEV",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Development",
+      "networks": [
+        {
+          "name": "VLAN200-Dev",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "200",
+          "vlan_hint": "200",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 39
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-356894f0757ddfa5",
+          "datastore_name": "DS-DEV-NFS01",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 60,
+          "source": "vDisk",
+          "source_row": 65
+        }
+      ]
+    },
+    {
+      "name": "dev-k8s-11",
+      "vcpu": 8,
+      "ram_gib": 16,
+      "disk_gib": 370,
+      "guest_os": "Red Hat Enterprise Linux 8 (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-NonProd",
+      "id": "workload-e9df9bf215396cab",
+      "target": "openshift_virtualization",
+      "source_row": 40,
+      "environment": "nonproduction",
+      "environment_label": "DEV",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Development",
+      "networks": [
+        {
+          "name": "VLAN210-Test",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "210",
+          "vlan_hint": "210",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 40
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-356894f0757ddfa5",
+          "datastore_name": "DS-DEV-NFS01",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 120,
+          "source": "vDisk",
+          "source_row": 66
+        },
+        {
+          "datastore_id": "datastore-356894f0757ddfa5",
+          "datastore_name": "DS-DEV-NFS01",
+          "disk_label": "Hard disk 2",
+          "allocated_gib": 250,
+          "source": "vDisk",
+          "source_row": 67
+        }
+      ]
+    },
+    {
+      "name": "dev-web-12",
+      "vcpu": 2,
+      "ram_gib": 4,
+      "disk_gib": 60,
+      "guest_os": "Red Hat Enterprise Linux 9 (64-bit)",
+      "power_state": "poweredOn",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-NonProd",
+      "id": "workload-edad901b2be60dff",
+      "target": "openshift_virtualization",
+      "source_row": 41,
+      "environment": "nonproduction",
+      "environment_label": "DEV",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Development",
+      "networks": [
+        {
+          "name": "VLAN200-Dev",
+          "nic_label": "Network adapter 1",
+          "connected": true,
+          "vlan_id": "200",
+          "vlan_hint": "200",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 41
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-356894f0757ddfa5",
+          "datastore_name": "DS-DEV-NFS01",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 60,
+          "source": "vDisk",
+          "source_row": 68
+        }
+      ]
+    },
+    {
+      "name": "tpl-win2022",
+      "vcpu": 2,
+      "ram_gib": 4,
+      "disk_gib": 80,
+      "guest_os": "Microsoft Windows Server 2022 (64-bit)",
+      "power_state": "poweredOff",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-Prod",
+      "id": "workload-a51b39a704981917",
+      "target": "openshift_virtualization",
+      "source_row": 42,
+      "environment": "template",
+      "environment_label": "TPL",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Templates",
+      "networks": [
+        {
+          "name": "VLAN10-Mgmt",
+          "nic_label": "Network adapter 1",
+          "connected": false,
+          "vlan_id": "10",
+          "vlan_hint": "10",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 42
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-8469c710ab50ca15",
+          "datastore_name": "DS-PROD-VMFS01",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 80,
+          "source": "vDisk",
+          "source_row": 69
+        }
+      ]
+    },
+    {
+      "name": "tpl-rhel9",
+      "vcpu": 2,
+      "ram_gib": 4,
+      "disk_gib": 80,
+      "guest_os": "Red Hat Enterprise Linux 9 (64-bit)",
+      "power_state": "poweredOff",
+      "site": "DC-Mumbai",
+      "cluster_label": "CL-Prod",
+      "id": "workload-345e65a214fd2aac",
+      "target": "openshift_virtualization",
+      "source_row": 43,
+      "environment": "template",
+      "environment_label": "TPL",
+      "environment_source": "annotation",
+      "environment_status": "reported",
+      "source_folder": "/Templates",
+      "networks": [
+        {
+          "name": "VLAN10-Mgmt",
+          "nic_label": "Network adapter 1",
+          "connected": false,
+          "vlan_id": "10",
+          "vlan_hint": "10",
+          "vlan_source": "network_name",
+          "vlan_status": "assumed",
+          "source": "vNetwork",
+          "source_row": 43
+        }
+      ],
+      "storage": [
+        {
+          "datastore_id": "datastore-8469c710ab50ca15",
+          "datastore_name": "DS-PROD-VMFS01",
+          "disk_label": "Hard disk 1",
+          "allocated_gib": 80,
+          "source": "vDisk",
+          "source_row": 70
+        }
+      ]
+    }
+  ],
+  "storage_inventory": {
+    "datastores": [
+      {
+        "name": "DS-PROD-VMFS01",
+        "site": "DC-Mumbai",
+        "cluster_label": "CL-Prod",
+        "reported_vm_count": 13,
+        "capacity_gib": 8192,
+        "provisioned_gib": 6206,
+        "used_gib": 3407.8291015625,
+        "free_gib": 4784.1708984375,
+        "id": "datastore-8469c710ab50ca15",
+        "source_sheet": "vDatastore",
+        "source_row": 2
+      },
+      {
+        "name": "DS-PROD-VMFS02",
+        "site": "DC-Mumbai",
+        "cluster_label": "CL-Prod",
+        "reported_vm_count": 8,
+        "capacity_gib": 8192,
+        "provisioned_gib": 5072,
+        "used_gib": 2476.6298828125,
+        "free_gib": 5715.3701171875,
+        "id": "datastore-ce679a91856b5254",
+        "source_sheet": "vDatastore",
+        "source_row": 3
+      },
+      {
+        "name": "DS-PROD-VSAN",
+        "site": "DC-Mumbai",
+        "cluster_label": "CL-Prod",
+        "reported_vm_count": 9,
+        "capacity_gib": 24576,
+        "provisioned_gib": 1716,
+        "used_gib": 2162.24609375,
+        "free_gib": 22413.75390625,
+        "id": "datastore-c7ac6349c98ea853",
+        "source_sheet": "vDatastore",
+        "source_row": 4
+      },
+      {
+        "name": "DS-DEV-NFS01",
+        "site": "DC-Mumbai",
+        "cluster_label": "CL-NonProd",
+        "reported_vm_count": 12,
+        "capacity_gib": 4096,
+        "provisioned_gib": 2590,
+        "used_gib": 1610.16015625,
+        "free_gib": 2485.83984375,
+        "id": "datastore-356894f0757ddfa5",
+        "source_sheet": "vDatastore",
+        "source_row": 5
+      }
+    ],
+    "summary": {
+      "datastores": 4,
+      "capacity_gib": 45056,
+      "capacity_gib_known_subtotal": 45056,
+      "provisioned_gib": 15584,
+      "provisioned_gib_known_subtotal": 15584,
+      "used_gib": 9656.865234375,
+      "used_gib_known_subtotal": 9656.865234375,
+      "free_gib": 35399.134765625,
+      "free_gib_known_subtotal": 35399.134765625
+    },
+    "basis": "Source datastore inventory counted once; capacity, provisioned, used and workload disk allocations are distinct measures."
+  },
+  "license_inventory": {
+    "licenses": [
+      {
+        "name": "VMware vSphere 8 Enterprise Plus",
+        "metric": "cpuPackage",
+        "total": 16.0,
+        "used": 12.0,
+        "expiry": "Never",
+        "source_sheet": "vLicense",
+        "source_row": 2
+      },
+      {
+        "name": "VMware vCenter Server 8 Standard",
+        "metric": "server",
+        "total": 1.0,
+        "used": 1.0,
+        "expiry": "Never",
+        "source_sheet": "vLicense",
+        "source_row": 3
+      }
+    ],
+    "source_product": "unknown",
+    "summary": {
+      "records": 2,
+      "product_names": [
+        "VMware vSphere 8 Enterprise Plus",
+        "VMware vCenter Server 8 Standard"
+      ]
+    },
+    "notes": [
+      "Source product labels and capacity do not establish current subscription rights, renewal prices or transferable entitlements.",
+      "Licence keys are excluded. Legacy vSphere/vCenter editions do not establish a VVF or VCF subscription."
+    ]
+  }
+}

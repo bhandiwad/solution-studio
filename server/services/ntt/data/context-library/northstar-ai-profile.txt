@@ -1,0 +1,7 @@
+Northstar Analytics — private AI profile
+Planning account profile for solution exploration. Confirm allocations, performance and support with the account team before committing.
+The priority is private AI inference and controlled model evaluation in Bengaluru. Keep model artifacts and customer datasets on private networks in India; outbound access should be explicit and constrained.
+GPU workloads need an explicit accelerator model, count and memory requirement. Preserve a requested H100 rather than substitute a different accelerator. Missing catalog mapping stays visible and unpriced until Product resolves it.
+Kubernetes workloads run in guest VMs on the OpenShift Virtualization foundation. Distinguish GPU inference, CPU application services and object storage for datasets and model artifacts; include monitoring for both platform and GPU services.
+The assumed operating window allows model updates on weekdays after 20:00 IST. Long training jobs should be checkpointed before maintenance. Treat inference availability and batch-training recovery as separate requirements.
+Research environments do not require DR by default. Ask whether an inference service is production-critical before proposing recovery capacity, and preserve an explicit no-DR request.

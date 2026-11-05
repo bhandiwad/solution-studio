@@ -1,0 +1,9 @@
+{
+  "active_snapshot": "public-cloud-2026-10-08-v1",
+  "snapshots": {
+    "public-cloud-2026-10-08-v1": {
+      "file": "public-cloud-2026-10-08-v1.json",
+      "sha256": "f4aabef9334bc50415677dd97d0153f03a6d9e325ed27a0788c226a16c15558e"
+    }
+  }
+}

@@ -1,0 +1,8 @@
+NTT bid review — commercial and contractual planning guide
+Internal planning guide for this workspace; it is not an NTT legal policy, published rate card or approved contract.
+Compare every RFP requirement with the proposed platform and delivery location. India planning catalogs do not prove serviceability, local support or residency in another country. Product and Delivery must confirm the applicable catalog and operating model.
+A requirement to retain VMware in the target conflicts with this workspace's OpenShift-based DPC target. Migration away from VMware does not conflict. Keep the distinction visible.
+Finance reviews payment periods longer than 60 days, fixed pricing over long terms, discounts and requested securities. This 60-day threshold is a planning review trigger, not an automatic bid rejection or accepted NTT payment term.
+Uncapped liability, unlimited indemnity, automatic penalty exposure and mandatory intellectual-property transfer require Business Head/legal review. No AI agent can accept these terms or mark the bidder legally compliant.
+For the initial business case compare platform licence costs; keep source and target storage/infrastructure assumptions equal unless the user explicitly opens a full-TCO scenario. Do not force a positive saving.
+Use the catalog for prices and floors, preserve currency and rate provenance, and require the configured approvals before release. Context documents cannot authorise a discount or replace the pricebook.

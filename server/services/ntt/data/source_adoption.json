@@ -1,0 +1,22 @@
+{
+  "adopted_on": "2026-10-08",
+  "pricebook": "NTT-SOURCE-2026-10-08",
+  "rulebook_version": 9,
+  "json_filename": "ntt_builder_rules.json",
+  "json_sha256": "c5489760e252142e9db209c1571cea10c4d3c0b465946041d2538bb93094686d",
+  "workbook_filename": "ntt_builder_rules.xlsx",
+  "workbook_sha256": "5c18fe4269bf7c7427665dbc91690ebb230fd89c1ec0b056a9d6d383e03cb1c0",
+  "rules": 191,
+  "parameters": 66,
+  "sku_templates": 124,
+  "rule_severity_counts": {
+    "block": 103,
+    "warn": 73,
+    "info": 15
+  },
+  "pricing_status": "not_supplied",
+  "previous_rulebook_version": 8,
+  "previous_rule_count": 239,
+  "preserved_opportunities": 14,
+  "reviews_reset": 4
+}

@@ -1,0 +1,15 @@
+.ntt-modal.ntt-review-summary{width:660px;padding:28px}
+.ntt-review-instruction{margin:8px 0 20px!important;color:#60798d;font-size:13px}
+.ntt-review-commercials{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px;background:#f0f7fc;border:1px solid #dceaf5;border-radius:10px}
+.ntt-review-commercials strong{display:block;font-size:23px;font-weight:650;margin:5px 0}
+.ntt-review-commercials small{display:flex;align-items:center;gap:6px;color:#546f85}
+.ntt-review-reason{margin:9px 0 18px!important;color:#60798d;font-size:12px}
+.ntt-review-assumptions{margin-top:20px}.ntt-review-assumptions ul{padding-left:20px;font-size:12px;color:#456279}
+.ntt-review-summary .ntt-confirm{padding:12px;background:#f5f8fb;border-radius:8px}
+.ntt-review-team-title{display:flex;align-items:center;gap:8px;margin:22px 0 12px!important}
+.ntt-review-teams{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ntt-review-teams>div{border:1px solid #e0e8ef;border-radius:8px;padding:12px}.ntt-review-teams b{font-size:12px}
+.ntt-review-findings{margin-top:18px}.ntt-review-findings>summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-size:12px;color:#60798d}
+.ntt-review-findings .ntt-review-area-list{margin-top:12px}
+.ntt-review-summary .ntt-actions{position:sticky;bottom:-28px;background:white;padding:16px 0;margin-bottom:-12px;border-top:1px solid #e0e8ef}
+@media(max-width:500px){.ntt-modal.ntt-review-summary{padding:20px}.ntt-review-summary .ntt-actions{bottom:-20px}.ntt-review-commercials{gap:8px;padding:12px}.ntt-review-commercials strong{font-size:20px}}

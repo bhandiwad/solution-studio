@@ -1,0 +1,7 @@
+Acme Manufacturing — operating profile
+Planning account profile for solution exploration. Validate these assumptions with the account team before commercial commitment; explicit deal requirements take precedence.
+Business priority: keep plant-facing ERP and warehouse integrations available during production shifts. Prefer private application/data networks and an explicit partner gateway for suppliers; do not assume Internet access to the database.
+The assumed production maintenance window is Sunday 02:00–04:00 IST. Production change freezes apply during month-end close. Schedule a migration pilot on non-production workloads and compare each production wave with the two-hour window.
+Use separate production and non-production groups. Preserve discovered application dependencies rather than infer them from VM names alone. Include monitoring and restore validation in the transition plan.
+The account planning location is Mumbai, with India data residency. If recovery is requested, Bengaluru is the preferred planning site; an explicit no-DR deal remains no DR and its recovery exposure should be highlighted.
+The existing account record includes private WAN and endpoint protection. Confirm scope and capacity before adding duplicate WAN or endpoint charges.
