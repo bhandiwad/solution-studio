@@ -16,6 +16,7 @@ import uuid
 import psycopg2
 from psycopg2 import sql
 import pytest
+from scoped_access_fixture import create_access_tables, configure_access
 
 from services.platform import versions, workspaces as w
 from services.platform.schema import TABLES
@@ -28,7 +29,7 @@ from services.ntt.review_tasks import owner
 ROLES = ('sales', 'architect', 'product', 'delivery', 'finance', 'customer')
 ORG = 'synthetic-walkthrough'
 TABLE_NAMES = ('platform_versions', 'platform_workspaces', 'platform_workspace_members',
-               'platform_workspace_events', 'ntt_deals', 'ntt_events', 'ntt_members',
+               'platform_workspace_events', 'platform_governance_policies', 'ntt_deals', 'ntt_events', 'ntt_members',
                'ntt_rulebooks', 'ntt_rule_drafts', 'ntt_rule_tests', 'ntt_connections',
                'ntt_releases', 'ntt_cpq_outbox', 'ntt_integration_events', 'ntt_review_personas', 'ntt_rfps', 'ntt_rfp_events', 'ntt_context_documents', 'ntt_context_versions', 'ntt_context_events')
 
@@ -70,9 +71,11 @@ def isolated_workspace(monkeypatch):
                 cur.execute(sql.SQL('ALTER TABLE {} ENABLE ROW LEVEL SECURITY').format(sql.Identifier(table)))
                 cur.execute(sql.SQL('ALTER TABLE {} FORCE ROW LEVEL SECURITY').format(sql.Identifier(table)))
                 cur.execute(sql.SQL("CREATE POLICY tenant ON {} USING(org_id=current_setting('myapp.current_org_id',true)) WITH CHECK(org_id=current_setting('myapp.current_org_id',true))").format(sql.Identifier(table)))
+            create_access_tables(cur)
             cur.execute(sql.SQL('CREATE ROLE {} NOLOGIN NOSUPERUSER NOBYPASSRLS').format(sql.Identifier(db_role)))
             cur.execute(sql.SQL('GRANT USAGE ON SCHEMA {} TO {}').format(sql.Identifier(schema), sql.Identifier(db_role)))
             cur.execute(sql.SQL('GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA {} TO {}').format(sql.Identifier(schema), sql.Identifier(db_role)))
+            cur.execute(sql.SQL('GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA {} TO {}').format(sql.Identifier(schema), sql.Identifier(db_role)))
 
         class Pool:
             @contextmanager
@@ -97,6 +100,8 @@ def isolated_workspace(monkeypatch):
         monkeypatch.setattr(versions, 'set_rls_context', scope)
         monkeypatch.setattr(w, 'enforce_with_reload',
                             lambda user, org, resource, action: org == ORG and user.startswith('fixture-') and (action == 'read' or user == 'fixture-admin'))
+        configure_access(monkeypatch, admin, [('fixture-admin', ORG)],
+                         [('fixture-' + role, ORG, 'reader' if role == 'customer' else 'operator') for role in ROLES])
         # The external Temporal worker cannot access the isolated schema. Review
         # transitions remain real and the report retains dispatch_pending.
         from services.ntt import workflow

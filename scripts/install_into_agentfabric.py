@@ -18,6 +18,11 @@ HOOKS = {
     'client/src/app/api/platform/[...path]/route.ts': 'forwardRequest',
     'client/src/app/components/ConditionalShell.tsx': '/ntt',
     'server/harness/pyproject.toml': 'pandita-agent-harness',
+    'server/harness/runtime-requirements.txt': 'pandita-agent @',
+    'server/services/platform/scoped_access.py': 'def context(',
+    'server/services/platform/access_permissions.py': 'def application_entry(',
+    'server/services/platform/governance.py': 'def require_unintegrated(',
+    'client/src/components/application-access.tsx': 'ApplicationSwitcher',
 }
 
 
@@ -52,7 +57,13 @@ def install(host, *, apply=False, source=ROOT):
             raise ValueError('Source does not match the reviewed manifest: '+name)
         if destination.exists() and not destination.is_file():
             raise ValueError('Destination is not a regular file: '+name)
-        if not destination.exists() or digest(destination)!=expected:changes.append(name)
+        if destination.exists():
+            actual = digest(destination)
+            if actual == expected:
+                continue
+            if actual != manifest.get('host_files', {}).get(name):
+                raise ValueError('Host application file differs from the reviewed baseline; merge its changes before installing: '+name)
+        changes.append(name)
     if not apply or not changes:return {'dry_run':not apply,'changed_files':len(changes)}
     backup=Path(tempfile.mkdtemp(prefix='solution-studio-'+datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')+'-',dir=host))
     written=[]

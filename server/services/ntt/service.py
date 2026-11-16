@@ -17,6 +17,9 @@ def workspace(cur,user,org,manager,*,lock=True):
     row=cur.fetchone()
     if not row:raise w.NotFound('The solution workspace has not been created.')
     wid=str(row[0]);w.get(cur,org,wid,user,manager)
+    from services.platform import scoped_access
+    if scoped_access.context(cur,user,org,wid).application!='ntt':
+        raise w.NotFound('This workspace does not belong to NTT Solution Studio.')
     return wid
 
 def access(cur,user,org,wid,requested=None):
@@ -109,13 +112,19 @@ def bootstrap(user,org):
         wid=str(uuid.uuid4())
         cur.execute('INSERT INTO platform_workspaces(id,org_id,key,name,description,created_by) VALUES(%s,%s,%s,%s,%s,%s)',(wid,org,WORKSPACE_KEY,'NTT DATA · Solution Studio','Infrastructure solution design and commercial review',user))
         cur.execute('INSERT INTO platform_workspace_members(org_id,workspace_id,user_id,enabled) VALUES(%s,%s,%s,true)',(org,wid,user))
+        cur.execute("INSERT INTO platform_access_workspaces(org_id,workspace_id,application,personal_building) VALUES(%s,%s,'ntt',false)",(org,wid))
+        from services.platform.access_permissions import application_domain
+        scope=application_domain(org,'ntt')
+        cur.execute("INSERT INTO casbin_rule(ptype,v0,v1,v2) SELECT 'g',%s,'fabric_solution_manager',%s WHERE NOT EXISTS (SELECT 1 FROM casbin_rule WHERE ptype='g' AND v0=%s AND v1='fabric_solution_manager' AND v2=%s)",(user,scope,user,scope))
         cur.execute('INSERT INTO ntt_members(org_id,workspace_id,user_id,role) VALUES(%s,%s,%s,%s)',(org,wid,user,'demo-admin'))
         w.event(cur,org,wid,0,user,'created',{'application':'ntt','name':'NTT DATA · Solution Studio'})
         for customer,mode,name in [(CUSTOMERS[0],'shared','Business applications & recovery'),(CUSTOMERS[1],'dedicated','Private AI & dedicated infrastructure')]:
             ident=str(uuid.uuid4());solution=new_solution(name,mode,customer['brief'],customer['discount'])
             cur.execute('INSERT INTO ntt_deals(id,org_id,workspace_id,customer_id,solution,created_by) VALUES(%s,%s,%s,%s,%s,%s)',(ident,org,wid,customer['id'],versions.canonical(solution),user))
             event(cur,org,wid,ident,1,user,'sales','created',{'message':'Opportunity created','solution':solution})
-        return {'workspace_id':wid}
+    from utils.auth.enforcer import increment_policy_version
+    increment_policy_version()
+    return {'workspace_id':wid}
 
 def deal_summary(row,role):
     """List data only. Full validation always runs when the deal is opened."""

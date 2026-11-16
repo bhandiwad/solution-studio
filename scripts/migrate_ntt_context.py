@@ -30,6 +30,7 @@ with db_pool.get_admin_connection() as conn:
     with conn.cursor() as cur:
         cur.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='ntt_agent_runtime') THEN CREATE ROLE ntt_agent_runtime NOLOGIN NOSUPERUSER NOBYPASSRLS; END IF; END $$")
         cur.execute('GRANT USAGE ON SCHEMA agent TO ntt_agent_runtime')
+        cur.execute('GRANT SELECT ON agent.schema_version,agent.workspace_policies TO ntt_agent_runtime')
         cur.execute('GRANT SELECT,INSERT,UPDATE ON agent.sessions TO ntt_agent_runtime')
         cur.execute('GRANT SELECT,INSERT ON agent.events,agent.commands TO ntt_agent_runtime')
         cur.execute(sql.SQL('GRANT ntt_agent_runtime TO {}').format(sql.Identifier(os.environ['POSTGRES_USER'])))

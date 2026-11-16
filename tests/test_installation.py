@@ -1,4 +1,5 @@
 import importlib.util
+import hashlib
 import json
 from pathlib import Path
 import tempfile
@@ -18,7 +19,7 @@ class InstallationTests(unittest.TestCase):
         self.file='server/services/ntt/example.py'
         path=self.source/self.file;path.parent.mkdir(parents=True,exist_ok=True);path.write_text('value = 2\n')
         (self.source/'integration').mkdir()
-        (self.source/'integration/manifest.json').write_text(json.dumps({'files':{self.file:installer.digest(path)}}))
+        (self.source/'integration/manifest.json').write_text(json.dumps({'files':{self.file:installer.digest(path)},'host_files':{self.file:hashlib.sha256(b'value = 1\n').hexdigest()}}))
 
     def test_dry_run_backup_and_idempotency(self):
         target=self.host/self.file;target.parent.mkdir(parents=True);target.write_text('value = 1\n')
@@ -36,6 +37,14 @@ class InstallationTests(unittest.TestCase):
         self.assertFalse((self.host/self.file).exists())
         (self.host/next(iter(installer.HOOKS))).unlink()
         with self.assertRaisesRegex(ValueError,'integration hook'):installer.install(self.host,source=self.source)
+
+    def test_newer_host_changes_are_not_overwritten(self):
+        target=self.host/self.file;target.parent.mkdir(parents=True);target.write_text('new_host_security_check = True\n')
+        for apply in (False,True):
+            with self.assertRaisesRegex(ValueError,'differs from the reviewed baseline'):
+                installer.install(self.host,source=self.source,apply=apply)
+            self.assertEqual(target.read_text(),'new_host_security_check = True\n')
+        self.assertFalse(list(self.host.glob('solution-studio-*')))
 
     def test_symlinks_and_path_escape_are_rejected(self):
         outside=self.root/'outside';outside.mkdir()

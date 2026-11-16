@@ -1,6 +1,23 @@
 # AgentFabric Installation
 
-Solution Studio is an application overlay, not a replacement for the host. Keep the host's dependency locks and authentication/tenancy configuration. The compatibility reference is `4c8fd88a230532f08750a1b893142a28452b237d`; newer hosts must retain the interfaces checked by the installer and pass the application suite.
+Solution Studio is an application overlay, not a replacement for the host. Keep the host's dependency locks and authentication/tenancy configuration. The compatibility reference is `803a8bc4b29fd4bd13763015e05e75f9a4c4c250`; newer hosts must retain the interfaces checked by the installer and pass the application suite.
+
+## Current Host Compatibility
+
+The reference now includes AgentFabric's scoped application access and the separately packaged `pandita-agent` 0.6.2 runtime. Keep the host's immutable runtime pin (`5c4f800757ec542b285b1c6a9a8d848e8d650425`) and dependency locks. An import check or overlay dry run does not establish runtime compatibility.
+
+- Fresh NTT workspaces register their application type and explicit entry grant. Domain personas and customer account bindings still apply independently.
+- Organisation governance ceilings continue to fail closed for AI paths without integrated metering; this overlay does not bypass those controls.
+- The context migration grants the NTT runner read-only access to the current harness schema version and workspace policies. It cannot edit those policies. Run AgentFabric's application-owned migration, never the standalone harness migrator against the Studio database.
+- Re-run the scoped HTTP, context/delegation, customer-isolation and review/release tests when upgrading the host. Do not overwrite newer host application changes with an older overlay.
+
+Verification on 16 November 2026: **29 backend checks passed, 3 live-provider cases skipped; 165 frontend tests passed; 4 installer tests passed**. The backend run used an empty PostgreSQL container and the updated AgentFabric image with source at the reference commit plus this overlay. It exercised the real harness/delegation ledger, customer isolation, HTTP upload boundaries, governance denial and the clean 24-VM approval/release journey. Model outputs, authentication tokens and CPQ transport were fixtures; this does not establish hosted login, live-model, Oracle, billing or browser acceptance. The running local workspace was not modified.
+
+## Hosting
+
+Vercel deployment requires an externally reachable AgentFabric installation; Docker-only hostnames cannot be used. Hosting the backend and database is authorized, but provider, account and region are still to be supplied. No cloud resources have been provisioned.
+
+Keep secrets and identity resolution on the server. Preserve document intake beyond [Vercel's 4.5 MB function request limit](https://vercel.com/docs/functions/limitations) through an authenticated upload origin or direct-upload contract. Do not expose the Flask API directly to browser-supplied identity headers or silently shrink the existing upload limits. Select and test the final routing with the hosted backend before publishing a working deployment URL.
 
 ## Required Host Interfaces
 
@@ -41,7 +58,7 @@ A real `customer` member must have `ntt_members.customer_id` assigned by the acc
 
 ## Updating an Existing Host
 
-Run the overlay installer without `--apply` to verify compatibility and count changes. With `--apply`, it creates a timestamped backup directory in the host root and writes a `restore.json` inventory. Keep that directory private and out of Git. It contains previous source files, not a database backup. The installer rolls back replaced files if a copy fails; it does not start services or run migrations.
+Run the overlay installer without `--apply` to verify compatibility and count changes. It rejects application files that differ from both the reviewed host baseline and this overlay. Merge and review newer host changes before updating the compatibility manifest; a backup alone does not make overwriting them safe. With `--apply`, it creates a timestamped backup directory in the host root and writes a `restore.json` inventory. Keep that directory private and out of Git. It contains previous source files, not a database backup. The installer rolls back replaced files if a copy fails; it does not start services or run migrations.
 
 Rebuild the backend/frontend using the host deployment procedure, run the focused regression suite, then verify `/ntt` with the relevant role. Do not replace shared platform files wholesale. Keep real CPQ credentials disabled during local testing; connector simulation is not a live quote or invoice.
 

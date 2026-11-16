@@ -29,7 +29,7 @@ The model proposes. Server code owns authorization, calculations, catalog validi
 
 ## Install into AgentFabric
 
-Use your existing AgentFabric checkout and its documented environment setup. The compatibility reference is host commit `4c8fd88a230532f08750a1b893142a28452b237d`. The installer checks the required integration hooks before writing; it does not download or publish the host platform.
+Use your existing AgentFabric checkout and its documented environment setup. The compatibility reference is host commit `803a8bc4b29fd4bd13763015e05e75f9a4c4c250`. The installer checks the required integration hooks before writing; it does not download or publish the host platform.
 
 ```sh
 python3 scripts/install_into_agentfabric.py /path/to/agentfabric

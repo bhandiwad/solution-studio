@@ -123,6 +123,8 @@ async def complete(purpose, messages, *, schema=None, max_tokens=6000, timeout=6
     from pandita_harness.contracts import content_digest
     from chat.backend.agent.llm import ModelConfig
     identity = scope()
+    from services.platform.governance import require_unintegrated
+    require_unintegrated(identity.user, identity.org)
     system = '\n'.join(content for role,content in messages if role=='system')
     context = [{'role':'user' if role=='human' else role,'content':content} for role,content in messages if role!='system']
     if len(system)>16384 or len(json.dumps(context).encode())>500_000:
@@ -153,6 +155,9 @@ async def complete(purpose, messages, *, schema=None, max_tokens=6000, timeout=6
                       models=tuple(Model(model_ref=name,model_name=ModelConfig.MAIN_MODEL,base_url='https://openrouter.ai/api/v1',api_key_env='OPENROUTER_API_KEY',request_timeout_seconds=timeout) for name in names),agents=tuple(agents))
     store=Store(engine(),settings)
     def authorize(actor, action):
+        from services.platform.governance import require_unintegrated
+        if action != 'session:cancel':
+            require_unintegrated(identity.user, identity.org)
         if actor!=identity.user or action not in {'session:create','session:cancel',*(f'agent:{name}' for name in names)}:
             raise w.Forbidden('The requested AI capability is not permitted.')
         from . import service

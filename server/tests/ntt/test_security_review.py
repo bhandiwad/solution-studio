@@ -23,6 +23,10 @@ def provision_customer(conn, account=None):
         wid = str(cur.fetchone()[0])
         cur.execute("INSERT INTO platform_workspace_members(org_id,workspace_id,user_id,enabled) VALUES('a',%s,'customer-a',true)", (wid,))
         cur.execute("INSERT INTO ntt_members(org_id,workspace_id,user_id,role,customer_id) VALUES('a',%s,'customer-a','customer',%s)", (wid, account))
+        from services.platform.access_permissions import application_domain
+        cur.execute("INSERT INTO casbin_rule(ptype,v0,v1,v2) VALUES('g','customer-a','fabric_solution_reader',%s)", (application_domain('a', 'ntt'),))
+    from utils.auth.enforcer import increment_policy_version
+    increment_policy_version()
     return wid
 
 

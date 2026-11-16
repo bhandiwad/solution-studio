@@ -5,6 +5,7 @@ from datetime import date,timedelta
 from contextlib import contextmanager
 import psycopg2
 import pytest
+from scoped_access_fixture import create_access_tables, configure_access
 from services.platform import versions, workspaces as w
 from services.platform.schema import TABLES
 from services.ntt import service
@@ -39,9 +40,13 @@ def test_deal_revision_roles_approvals_and_audit(monkeypatch):
             for table in ('platform_versions','platform_workspaces','platform_workspace_members','platform_workspace_events',*[key for key in TABLES if key.startswith('ntt_')]):
                 cur.execute(TABLES[table]);cur.execute(f'ALTER TABLE {table} ENABLE ROW LEVEL SECURITY');cur.execute(f'ALTER TABLE {table} FORCE ROW LEVEL SECURITY')
                 cur.execute(f"CREATE POLICY tenant ON {table} USING(org_id=current_setting('myapp.current_org_id',true)) WITH CHECK(org_id=current_setting('myapp.current_org_id',true))")
+            create_access_tables(cur)
             cur.execute(f'CREATE ROLE "{role}" NOLOGIN NOSUPERUSER NOBYPASSRLS');cur.execute(f'GRANT USAGE ON SCHEMA "{schema}" TO "{role}"')
+            cur.execute(f'GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA "{schema}" TO "{role}"')
             cur.execute(f'GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA "{schema}" TO "{role}"');cur.execute(f'SET LOCAL ROLE "{role}"')
         monkeypatch.setattr(versions,'db_pool',Pool());monkeypatch.setattr(versions,'set_rls_context',scope)
+        configure_access(monkeypatch, conn, [('admin-' + org, org) for org in ('a', 'b')],
+                         [('reader', 'a', 'operator')])
         monkeypatch.setattr(w,'enforce_with_reload',lambda user,org,res,action:action=='read' or user=='admin-'+org)
         from sample_estate import sample_estate
         from services.ntt import rule_store

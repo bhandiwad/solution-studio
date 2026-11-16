@@ -11,6 +11,7 @@ from flask import Flask, request
 from openpyxl import Workbook
 import psycopg2
 import pytest
+from scoped_access_fixture import create_access_tables, configure_access
 
 from services.platform import versions, workspaces as w
 from services.platform.schema import TABLES
@@ -60,9 +61,13 @@ def http_workspace(monkeypatch):
             for table in tables:
                 cur.execute(TABLES[table]);cur.execute(f'ALTER TABLE {table} ENABLE ROW LEVEL SECURITY');cur.execute(f'ALTER TABLE {table} FORCE ROW LEVEL SECURITY')
                 cur.execute(f"CREATE POLICY tenant ON {table} USING(org_id=current_setting('myapp.current_org_id',true)) WITH CHECK(org_id=current_setting('myapp.current_org_id',true))")
+            create_access_tables(cur)
             cur.execute(f'CREATE ROLE "{dbrole}" NOLOGIN NOSUPERUSER NOBYPASSRLS');cur.execute(f'GRANT USAGE ON SCHEMA "{schema}" TO "{dbrole}"')
+            cur.execute(f'GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA "{schema}" TO "{dbrole}"')
             cur.execute(f'GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA "{schema}" TO "{dbrole}"');cur.execute(f'SET LOCAL ROLE "{dbrole}"')
         monkeypatch.setattr(versions,'db_pool',Pool());monkeypatch.setattr(versions,'set_rls_context',scope)
+        configure_access(monkeypatch, conn, [('admin-' + org, org) for org in ('a', 'b')],
+                         [(role + '-a', 'a', 'operator') for role in ('sales', 'architect', 'product', 'delivery')])
         monkeypatch.setattr(w,'enforce_with_reload',permission)
         # Stub only authentication's external token lookup; retain the actual route decorator.
         monkeypatch.setattr(rbac_decorators,'get_user_id_from_request',lambda:identity()[0] if identity() else None)
