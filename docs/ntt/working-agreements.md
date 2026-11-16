@@ -45,6 +45,8 @@ This records accepted user direction, not proof that all requirements are implem
 
 ## UX and reviews
 
+- Hide Switch Application in the Solution Studio header for now (16 November 2026). Keep the working-role selector and Studio navigation; this is a presentation change, not a permissions change.
+
 - Concise professional UI: icons, primary actions and disclosures, without customer-facing demo/developer instructions.
 - Real processing animation/status, Enter-to-send, contextual placeholders and hideable panels. Apply should visibly update state and navigate appropriately.
 - Relevant choices replace static questionnaires. Resolved choices advance; input/history survive retries/reloads; errors identify a remedy rather than expose raw JSON.
