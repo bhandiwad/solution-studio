@@ -1,0 +1,12 @@
+ARG AGENTFABRIC_IMAGE=agentfabric:google-oauth-api-20261113
+FROM ${AGENTFABRIC_IMAGE}
+USER root
+COPY server/ /app/
+COPY server/harness/src/pandita_harness/ /app/pandita_harness/
+COPY scripts/ /opt/ntt-scripts/
+COPY deploy/oci/ /opt/ntt-deploy/
+RUN python /opt/ntt-scripts/install_d2.py && d2 version
+ENV PYTHONDONTWRITEBYTECODE=1
+USER app
+WORKDIR /app
+CMD ["gunicorn", "main_compute:app", "--bind", "0.0.0.0:5080", "-k", "gthread", "--threads", "4", "--workers", "2", "--timeout", "180", "--preload"]

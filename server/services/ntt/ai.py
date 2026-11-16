@@ -47,14 +47,25 @@ def scope():
 def engine():
     from sqlalchemy import create_engine, event
     from sqlalchemy.engine import URL
-    url = URL.create('postgresql+psycopg2', username=os.environ['POSTGRES_USER'], password=os.environ['POSTGRES_PASSWORD'],
-                     host=os.environ['POSTGRES_HOST'], port=int(os.environ['POSTGRES_PORT']), database=os.environ['POSTGRES_DB'])
+    dedicated = os.getenv('NTT_AGENT_DATABASE_URL')
+    if not dedicated and os.getenv('AURORA_ENV') == 'production':
+        raise RuntimeError('Configure NTT_AGENT_DATABASE_URL with the restricted agent-ledger login.')
+    url = dedicated or URL.create('postgresql+psycopg2', username=os.environ['POSTGRES_USER'], password=os.environ['POSTGRES_PASSWORD'],
+                                  host=os.environ['POSTGRES_HOST'], port=int(os.environ['POSTGRES_PORT']), database=os.environ['POSTGRES_DB'])
     result = create_engine(url, hide_parameters=True, pool_pre_ping=True, pool_size=3, max_overflow=3)
-    @event.listens_for(result, 'connect')
-    def role(connection, _):
-        with connection.cursor() as cur:
-            cur.execute('SET ROLE ntt_agent_runtime')
-        connection.commit()
+    if dedicated:
+        from pandita_harness.agent.storage import check_role
+        try:
+            check_role(result)
+        except Exception:
+            result.dispose()
+            raise
+    else:
+        @event.listens_for(result, 'connect')
+        def role(connection, _):
+            with connection.cursor() as cur:
+                cur.execute('SET ROLE ntt_agent_runtime')
+            connection.commit()
     return result
 
 

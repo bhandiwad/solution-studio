@@ -62,3 +62,19 @@ def test_model_unsized_vm_line_is_not_duplicated_by_capacity_reconciliation():
     p['region']='Bengaluru';p['recovery_region']='Mumbai'
     changed=apply_proposal(s,p)
     assert changed['region']=='Bengaluru' and changed['recovery_region']=='Mumbai'
+
+
+@pytest.mark.parametrize('brief,expected',[
+    ('10 RHEL 9 VMs, 1 TB storage, backup, no DR',10),
+    ('12 Windows Server 2022 VMs',12),
+    ('7 Ubuntu 24.04 LTS virtual machines',7),
+    ('20 Red Hat Enterprise Linux 9.4 VMs',20),
+    ('9 VMs running RHEL 9',9),
+    ('RHEL 9 VMs',None),
+    ('Windows Server 2022 virtual machines',None),
+    ('Ubuntu 24.04 VMs',None),
+])
+def test_vm_quantities_are_not_guest_os_versions(brief,expected):
+    from services.ntt.requirements import capture_explicit
+    solution=capture_explicit({'mode':'shared','facts':{},'nodes':[],'edges':[]},brief)
+    assert solution['facts'].get('vm_count')==expected

@@ -1,0 +1,110 @@
+name: ntt-solution-studio
+x-log: &log
+  driver: json-file
+  options: {max-size: "10m", max-file: "3"}
+x-api: &api
+  image: ntt-solution-studio-api:20261116
+  env_file: [../secrets/backend.env, ../secrets/provider.env]
+  restart: unless-stopped
+  logging: *log
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  networks: [default]
+services:
+  ntt-postgres:
+    image: postgres@sha256:a77aa70e641402a21411b92b721c58d10f23b50ae5fdd2333efd22d166e1e5f7
+    env_file: ../secrets/postgres.env
+    volumes: [database:/var/lib/postgresql/data]
+    healthcheck: {test: [CMD-SHELL, "pg_isready -U ntt_owner -d ntt_studio"], interval: 5s, timeout: 3s, retries: 20}
+    restart: unless-stopped
+    mem_limit: 1536m
+    logging: *log
+  redis:
+    image: redis@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    command: [redis-server, /etc/redis/redis.conf]
+    volumes: [../secrets/redis.conf:/etc/redis/redis.conf:ro, redis-data:/data]
+    restart: unless-stopped
+    mem_limit: 256m
+    logging: *log
+  vault:
+    image: hashicorp/vault@sha256:4e33b126a59c0c333b76fb4e894722462659a6bec7c48c9ee8cea56fccfd2569
+    command: [server]
+    environment: {VAULT_ADDR: "http://127.0.0.1:8200", SKIP_SETCAP: "true"}
+    volumes: [./host/deploy/oci/vault.hcl:/vault/config/vault.hcl:ro, vault-data:/vault/file]
+    restart: unless-stopped
+    mem_limit: 512m
+    logging: *log
+  vault-init:
+    <<: *api
+    profiles: [maintenance]
+    user: "${DEPLOY_UID:-1001}:${DEPLOY_GID:-1001}"
+    restart: "no"
+    command: [python, /opt/ntt-deploy/vault_setup.py]
+    volumes: [../secrets:/secrets]
+  vault-maintenance:
+    <<: *api
+    user: "${DEPLOY_UID:-1001}:${DEPLOY_GID:-1001}"
+    command: [python, /opt/ntt-deploy/vault_keepalive.py]
+    volumes: [../secrets/vault-recovery.json:/secrets/vault-recovery.json:ro, ../secrets/vault-app-token:/secrets/vault-app-token:ro]
+    mem_limit: 128m
+  migrate:
+    <<: *api
+    profiles: [maintenance]
+    user: "${DEPLOY_UID:-1001}:${DEPLOY_GID:-1001}"
+    env_file: [../secrets/maintenance.env]
+    restart: "no"
+    volumes: [../secrets:/secrets:ro]
+    command: [python, /opt/ntt-deploy/migrate.py]
+  ntt-api:
+    <<: *api
+    build: {context: ./host, dockerfile: deploy/oci/Dockerfile.backend}
+    depends_on: {ntt-postgres: {condition: service_healthy}, redis: {condition: service_started}}
+    ports: ["127.0.0.1:5081:5080"]
+    healthcheck: {test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5080/health/readiness',timeout=4)"], interval: 15s, timeout: 6s, retries: 10, start_period: 60s}
+    cpus: 2
+    mem_limit: 3g
+  temporal-db:
+    image: postgres@sha256:a77aa70e641402a21411b92b721c58d10f23b50ae5fdd2333efd22d166e1e5f7
+    env_file: ../secrets/temporal-db.env
+    volumes: [temporal-data:/var/lib/postgresql/data]
+    restart: unless-stopped
+    mem_limit: 768m
+    logging: *log
+    healthcheck: {test: [CMD-SHELL, pg_isready -U temporal], interval: 5s, timeout: 3s, retries: 20}
+  temporal:
+    image: temporalio/auto-setup@sha256:9be7b8d98f60d00f4f2ff74731c071a17848d8182bbc8429e314a24c94ea105b
+    env_file: ../secrets/temporal.env
+    depends_on: {temporal-db: {condition: service_healthy}}
+    restart: unless-stopped
+    mem_limit: 1536m
+    logging: *log
+  ntt-worker:
+    <<: *api
+    command: [python, /opt/ntt-deploy/worker.py]
+    depends_on: {ntt-api: {condition: service_healthy}, temporal: {condition: service_started}}
+    mem_limit: 768m
+    cpus: 0.5
+  ntt-web:
+    image: ntt-solution-studio-web:20261116
+    env_file: ../secrets/frontend.env
+    restart: unless-stopped
+    ports: ["127.0.0.1:3101:3000"]
+    networks: [default, edge]
+    mem_limit: 2g
+    cpus: 1
+    logging: *log
+    depends_on: {ntt-api: {condition: service_healthy}}
+  search:
+    image: searxng/searxng@sha256:932f69dca010db9880bddebb2171f05d8e1a25d04a59149ff65409993d680024
+    volumes: [../secrets/searxng.yml:/etc/searxng/settings.yml:ro]
+    restart: unless-stopped
+    mem_limit: 768m
+    cpus: 0.5
+    logging: *log
+networks:
+  edge: {name: ntt-solution-edge}
+volumes:
+  database:
+  redis-data:
+  vault-data:
+  temporal-data:

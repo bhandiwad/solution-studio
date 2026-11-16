@@ -130,7 +130,7 @@
     "server/services/context_handler/documents.py": "01e961f5f3202ad260408157b0a7227488876535f7748b569d403ddf49b12c1e",
     "server/services/ntt/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "server/services/ntt/agent_activity.py": "1c83740851f99afcd5602abf93bc37311748de40296159319a5fe7bbbe3179ee",
-    "server/services/ntt/ai.py": "6f9632a9b8625f3f6c0c21c946018815ca77f5770b869a687d45f5c244e48d06",
+    "server/services/ntt/ai.py": "70845030140650cf11096045b0b7a6253cfbdbb7ada6ba67921afa036eb1a9b0",
     "server/services/ntt/assumptions.py": "9b9fe9f7c66d79d8e934bfdc69eb33c4a863665368cc3cfa52f63923c079bd4b",
     "server/services/ntt/billing_delta.py": "e47eb3b56873a66e0f8c1d13fb4130c13b4503c00a5ee2a94f11f80423a93e20",
     "server/services/ntt/blueprints.py": "d4ac296aa66fc7ae2521c25674b623877de69c0de4c7faacafaaf31683f1d94c",
@@ -216,7 +216,7 @@
     "server/services/ntt/proposal_files.py": "adbf6b6d4fd1f75ca0c464df7911b43e565c3e6fef421fe511de5335c6465053",
     "server/services/ntt/proposal_policy.py": "c025f0745d42fe4594e2c3d12803cda1d266db3ef5453d3f5f1b6af4a5f52b85",
     "server/services/ntt/release.py": "599b38b476baa046e58e5fe537875d25f7a446fa031c4ea3366af1b3be879e4c",
-    "server/services/ntt/requirements.py": "e5deb31eab998ffca85bf8a23d565f40c733a61501ce5e242de136f795578808",
+    "server/services/ntt/requirements.py": "597cedc6f9f5213d421d78740df9704022aecf2585fc54c2e4f409fd632c7bb5",
     "server/services/ntt/review.py": "fcecd7093ee97cb106aab71ba3cc2bbb15853cf4eeb5d98aa390e2f9cafbc516",
     "server/services/ntt/review_tasks.py": "177a92845f9de95e3612eac79d2b27d7fce38439db4827d610db2e8e9189dcdd",
     "server/services/ntt/rfp.py": "b14e830eeb6be0e5a3012de951433dda89613833c1415bd2bfa5e15c57ec3ea2",
@@ -259,8 +259,10 @@
     "server/tests/ntt/scoped_access_fixture.py": "d54b2cb0e9a2e576091eebd9fe74970d3e144757b4f0c67550f8864606ede791",
     "server/tests/ntt/test_85_walkthrough_acceptance.py": "b0b27a7ff1ab8e1ffdc873d61b0bcb5e651d8f5d8b6ebd30b593dc30165b8735",
     "server/tests/ntt/test_agent_contributions.py": "e2a3013d0491f430f5eef783a6015e593a19e201713cfcaf71c9aa09c7933fd8",
+    "server/tests/ntt/test_ai_database.py": "8447f4c4a19b2595996c768c5ff703e8ba5aac57fa00f9946018eacee043d67e",
     "server/tests/ntt/test_blueprints.py": "368e6060693517ed51d9df10d4f9085616a9f74e9bf7397e3a3f4b4f00961fd3",
     "server/tests/ntt/test_builder_import.py": "6205a88173c42ece8decbce4dd688745aa023b75d2abf51725a57096499871ed",
+    "server/tests/ntt/test_cache_logging.py": "cf9cdcc79c474fb2bc587df7f6c06218faf4e760534c23c98aa3ba725ab7e35b",
     "server/tests/ntt/test_catalog_alternatives.py": "31f3dc30e9c789ae346756a7bb5b000fc5391ccc09db3a4f11b91f177b93e9bf",
     "server/tests/ntt/test_cloud_price.py": "5d2304d71363b03d38ecd907e99b2c4ddd8dcfb743705af34c87641a9103ebb5",
     "server/tests/ntt/test_commitments.py": "a7d1c27addb43514ec206f4b75ae5c4189ed53523130b2599bdcb724b1fa493b",
@@ -277,7 +279,7 @@
     "server/tests/ntt/test_dpc.py": "6a0ea8a43e81a466b3ff70899ede7e85b14b585f25dbb1226d1314559f36d880",
     "server/tests/ntt/test_dpc_dependencies.py": "7abe3739d5df1340560a156885699567b6332ce799b826137d4af7d504754258",
     "server/tests/ntt/test_dpc_planning_offer.py": "db9f5ff6a6dc29fd65610459bd502a4a227318508a0a8d20f71cd583f31de206",
-    "server/tests/ntt/test_explicit_requirements.py": "a56b18b206f0bce5b0485f9f993ab4dd481d338893a57a1e8ee0c514344b2d48",
+    "server/tests/ntt/test_explicit_requirements.py": "047c9bf6f8ba78649fdc8b513cc01d1b575664fd2b46fb5e61391f65727276f0",
     "server/tests/ntt/test_guest_os_policy.py": "704fd0626e496c14884449ca59b7f57f92cb0f2cc353fd01496a45dc29d59da1",
     "server/tests/ntt/test_host_compatibility.py": "cf8ff8e56c57ae7ff035938e686f9eab0cd78102a2909b8d40c8a61350335f35",
     "server/tests/ntt/test_hybrid.py": "88cc8dd84788173529b457d6d793f260bc2067eeac8ae97925e5e17e4f2619bc",
@@ -328,7 +330,8 @@
     "server/tests/ntt/test_v04_routes.py": "5e616041b1b304d53c5f4ee71a144bbb47823253c4c574cc756c91b923d54dda",
     "server/tests/ntt/test_voice.py": "7b483239c49afd801bfa8bf8fe690b234f8e11d0f9b30fa82b5699c8f26751fc",
     "server/tests/ntt/test_walkthrough_acceptance.py": "517d44c894bd33d21c3c2df3c507ab59659407b62b643a1a48c99d0b3c896905",
-    "server/tests/ntt/test_workflow.py": "85a2d1ac576cfaa6d8d0600cb006b7a54dead7d9f2d7e13c33bf32e94a77e9cc"
+    "server/tests/ntt/test_workflow.py": "85a2d1ac576cfaa6d8d0600cb006b7a54dead7d9f2d7e13c33bf32e94a77e9cc",
+    "server/utils/auth/oauth2_state_cache.py": "9a8b56b78f21dbfe30de80ab66218f208333e4ca3e5539b04de6584bb594c20f"
   },
   "host_files": {
     "client/src/app/api/platform/ntt/deals/[id]/diagram/route.ts": "22ffd261918e15209e0201fc9b4bf47e8f5e9180362a733c3348c28ee86a72ab",
@@ -646,6 +649,7 @@
     "server/tests/ntt/test_v04_routes.py": "493706fbdc0184da2e6f7f876a6a01eac3683545138e18cda0604e5b30992b75",
     "server/tests/ntt/test_voice.py": "7b483239c49afd801bfa8bf8fe690b234f8e11d0f9b30fa82b5699c8f26751fc",
     "server/tests/ntt/test_walkthrough_acceptance.py": "35c16b960eec3895e021a55a0cb4712b76f1966930a3da171a812b94294a7ed7",
-    "server/tests/ntt/test_workflow.py": "85a2d1ac576cfaa6d8d0600cb006b7a54dead7d9f2d7e13c33bf32e94a77e9cc"
+    "server/tests/ntt/test_workflow.py": "85a2d1ac576cfaa6d8d0600cb006b7a54dead7d9f2d7e13c33bf32e94a77e9cc",
+    "server/utils/auth/oauth2_state_cache.py": "a981d669259e8a1471b1bf425cbaf292f233e8b3f7c349f0d39130cbeca88d7f"
   }
 }

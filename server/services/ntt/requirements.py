@@ -15,7 +15,9 @@ def capture_explicit(solution,text):
         for n in solution['nodes']:
             if n['sku']=='block' and n['zone']=='Primary':n['quantity']=int(storage[1])
     os_label=r'(?:Linux|Windows(?:\s+Server)?|RHEL|Ubuntu|Debian|CentOS|Rocky\s+Linux|AlmaLinux|Red\s+Hat(?:\s+Enterprise\s+Linux)?|SUSE(?:\s+Linux)?)'
-    counts=re.findall(r'\b(\d{1,4})\s+(?:'+os_label+r'\s+)?(?:VMs?|virtual machines?)\b',text,re.I)
+    # Consume the OS and its version together so 'RHEL 9 VMs' cannot mean nine VMs.
+    pattern=r'\b(?:(?P<count>\d{1,5})\s+)?(?:'+os_label+r'(?:\s+(?:version\s+)?\d+(?:\.\d+){0,2}(?:\s+LTS)?)?\s+)?(?:VMs?|virtual machines?)\b'
+    counts=[m['count'] for m in re.finditer(pattern,text,re.I) if m['count']]
     if len(set(counts))==1 and 0<int(counts[0])<=10000:
         solution.setdefault('facts',{})['vm_count']=int(counts[0])
     if re.search(r'\bPalo\s+Alto\b',text,re.I) and not re.search(r'(?:no|not|without|exclude)\s+(?:\w+\s+){0,2}Palo\s+Alto',text,re.I):

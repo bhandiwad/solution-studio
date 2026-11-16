@@ -55,6 +55,10 @@ Database and provider tests are opt-in. Use a disposable database, never the dem
 
 CI in this application repository checks the package, Python syntax and installer protections. The complete integration suite needs AgentFabric and its configured dependencies; a green package job is not evidence of live NTT integration.
 
+## Hosted Deployment
+
+See [Vercel and Oracle deployment](docs/ntt/hosted-deployment.md) for the authentication boundary, build profiles, migrations, backup and operational limits.
+
 ## Data and Notices
 
 The clean 24-VM workbook and context profiles are synthetic planning examples. Catalogs contain assumptions and reference rates, not an approved NTT commercial offer. Reference diagrams and product names do not establish vendor certification or entitlement. The fixed icon assets retain their notices in `server/services/ntt/data/diagram_icons`.
