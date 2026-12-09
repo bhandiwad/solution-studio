@@ -72,6 +72,10 @@ def isolated_workspace(monkeypatch):
                 cur.execute(sql.SQL('ALTER TABLE {} FORCE ROW LEVEL SECURITY').format(sql.Identifier(table)))
                 cur.execute(sql.SQL("CREATE POLICY tenant ON {} USING(org_id=current_setting('myapp.current_org_id',true)) WITH CHECK(org_id=current_setting('myapp.current_org_id',true))").format(sql.Identifier(table)))
             create_access_tables(cur)
+            from services.ntt.data_model import install
+            cur.execute('BEGIN')
+            install(cur)
+            cur.execute('COMMIT')
             cur.execute(sql.SQL('CREATE ROLE {} NOLOGIN NOSUPERUSER NOBYPASSRLS').format(sql.Identifier(db_role)))
             cur.execute(sql.SQL('GRANT USAGE ON SCHEMA {} TO {}').format(sql.Identifier(schema), sql.Identifier(db_role)))
             cur.execute(sql.SQL('GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA {} TO {}').format(sql.Identifier(schema), sql.Identifier(db_role)))
@@ -124,16 +128,40 @@ def isolated_workspace(monkeypatch):
                                       'Isolated synthetic policy ownership; all imported definitions retained.')
         yield {'workspace_id': wid, 'schema': schema, 'book': book}
     finally:
+        admin.rollback()
         with admin.cursor() as cur:
+            cur.execute('ROLLBACK')
             cur.execute('RESET ROLE')
-            if created:
+            if created and os.environ.get('NTT_KEEP_ACCEPTANCE_SCHEMA')=='1':
+                # Only used against a disposable database for pg_dump/restore qualification.
+                print('Preserved isolated acceptance schema:',schema)
+            elif created:
                 cur.execute(sql.SQL('DROP SCHEMA IF EXISTS {} CASCADE').format(sql.Identifier(schema)))
-            cur.execute(sql.SQL('DROP ROLE IF EXISTS {}').format(sql.Identifier(db_role)))
+                cur.execute(sql.SQL('DROP ROLE IF EXISTS {}').format(sql.Identifier(db_role)))
         admin.close()
 
 
 @pytest.mark.skipif(os.getenv('NTT_WALKTHROUGH_TEST') != '1', reason='Full isolated walkthrough is opt-in')
-def test_clean_rvtools_through_real_release_and_durable_cpq(isolated_workspace, monkeypatch, tmp_path):
+@pytest.mark.parametrize('operating_mode',['planning','production'])
+def test_clean_rvtools_through_real_release_and_durable_cpq(isolated_workspace, monkeypatch, tmp_path,operating_mode):
+    if operating_mode=='production':
+        from services.ntt.catalog import DPC_BY_ID
+        from services.ntt.dpc import PRICEBOOK
+        rates=[]
+        for item in DPC_BY_ID.values():
+            if item.get('price') is None:continue
+            basis='one_time' if item['one_time'] else 'annual' if item.get('annual_price') is not None else 'monthly'
+            price=item.get('annual_price',item['price']) if basis=='annual' else item['price']
+            rates.append({'id':item['id'],'sku':item['sku'],'unit':item['unit'],'basis':basis,'price':round(price,2),'floor':round(price*.85,2),'cost':round(price*.6,2)})
+        approved=tmp_path/'synthetic-approved-rates.json'
+        approved.write_text(json.dumps({'base_pricebook':PRICEBOOK,'version':'isolated-production-contract','currency':'USD',
+            'approval':{'actor':'fixture-finance','reference':'Synthetic test contract only; not NTT commercial data','valid_from':date.today().isoformat(),'valid_until':(date.today()+timedelta(days=30)).isoformat()},'rates':rates}))
+        # Replace the walkthrough persona with an individually provisioned role.
+        with w.transaction('fixture-admin',ORG,manage=True) as (cur,_):
+            cur.execute("UPDATE ntt_members SET role='architect' WHERE org_id=%s AND user_id='fixture-admin'",(ORG,))
+        monkeypatch.setenv('NTT_APPROVED_PRICEBOOK_FILE',str(approved))
+        monkeypatch.setenv('NTT_OPERATING_MODE','production')
+        monkeypatch.setenv('NTT_LAUNCH_SCOPE','assessment,quoting')
     workload = fixture_module('ntt_walkthrough_workloads')
     infrastructure = fixture_module('ntt_walkthrough_infrastructure')
     commercial = fixture_module('ntt_walkthrough_commercial')
@@ -152,6 +180,10 @@ def test_clean_rvtools_through_real_release_and_durable_cpq(isolated_workspace, 
             (artifact_dir / 'deal.json').write_text(json.dumps(deal, indent=2, ensure_ascii=False))
 
     def checkpoint(stage):
+        with w.transaction('fixture-sales', ORG) as (cur, _):
+            cur.execute('SELECT solution FROM ntt_design_revisions WHERE org_id=%s AND workspace_id=%s AND deal_id=%s AND revision=%s',
+                        (ORG, isolated_workspace['workspace_id'], deal['id'], deal['revision']))
+            assert cur.fetchone()[0] == deal['solution']
         report['checkpoints'].append({'stage': stage, 'revision': deal['revision'], 'status': deal['status'],
             'workloads': len(deal['solution'].get('workloads', [])), 'nodes': len(deal['solution']['nodes']),
             'monthly': deal['pricing']['monthly'], 'setup': deal['pricing']['setup'],
@@ -250,11 +282,20 @@ def test_clean_rvtools_through_real_release_and_durable_cpq(isolated_workspace, 
 
         mutate('sales', 'submit', review_token=deal['review_plan']['token'], confirm_defaults=True)
         checkpoint('submitted')
+        submitted_revision=deal['revision'];dispatched=[]
+        from services.ntt import worker,workflow
+        monkeypatch.setattr(workflow,'dispatch',lambda user,org,ident,revision:dispatched.append((ident,revision)))
         for role in tuple(deal['pending']):
             assert role in ('architect', 'product', 'delivery', 'finance'), 'No exception approval path is permitted.'
             mutate(role, 'approve', note='Independent synthetic ' + role + ' review of the exact fixture, calculated scope and disclosed assumptions.')
             report['approvals'].append({'role': role, 'actor': 'fixture-' + role, 'revision': deal['revision']})
+            if len(report['approvals'])==1:
+                assert worker.run_once('fixture-architect',ORG,heartbeat=False)
+                assert dispatched==[(deal['id'],submitted_revision)], 'A partial approval must not cancel durable workflow dispatch.'
         assert deal['status'] == 'approved'
+        with w.transaction('fixture-sales',ORG) as (cur,_):
+            cur.execute('SELECT count(*) FROM ntt_review_decisions WHERE deal_id=%s',(deal['id'],))
+            assert cur.fetchone()[0]==len(report['approvals']), 'Copied approvals must not duplicate decision history.'
         checkpoint('approved')
 
         # Real service release commits first. With no connector it must remain
@@ -274,7 +315,7 @@ def test_clean_rvtools_through_real_release_and_durable_cpq(isolated_workspace, 
         monkeypatch.setattr(utils.secrets, 'get_secrets_backend', lambda: LocalSecrets())
         connectors.manage('fixture-admin', ORG, simulator_module.connection_payload())
         simulator = simulator_module.SQLiteCPQSimulator(artifact_dir / 'cpq.sqlite3')
-        calls = []
+        calls = [];destinations=[]
         def transport(spec, method, path, body=None):
             # This separate database connection can observe the release only
             # after the actual service transaction has committed.
@@ -284,12 +325,35 @@ def test_clean_rvtools_through_real_release_and_durable_cpq(isolated_workspace, 
                 cur.execute('SELECT status FROM ntt_cpq_outbox WHERE release_id=%s', (release_id,))
                 assert cur.fetchone()[0] == 'processing'
             calls.append(method)
-            return simulator(spec, method, path, body)
-        result = cpq.dispatch('fixture-sales', ORG, release_id, {'role': 'sales'}, transport=transport)
+            destinations.append(spec['endpoint'])
+            response=simulator(spec, method, path, body)
+            if operating_mode=='planning' and calls==['POST']:
+                # A connector edit after an uncertain write must not redirect retry.
+                with w.transaction('fixture-sales',ORG) as (cur,_):
+                    cur.execute("INSERT INTO ntt_connections(org_id,workspace_id,kind,revision,specification,created_by) SELECT org_id,workspace_id,kind,revision+1,jsonb_set(specification,'{endpoint}',to_jsonb('https://changed-cpq.example.test/quotes'::text)),created_by FROM ntt_connections WHERE org_id=%s AND workspace_id=%s AND kind='oracle_cpq' ORDER BY revision DESC LIMIT 1",(ORG,isolated_workspace['workspace_id']))
+                raise ConnectionError('Synthetic lost acknowledgement after committed CPQ write')
+            return response
+        from services.ntt import worker,jobs
+        monkeypatch.setattr(cpq,'_transport',transport)
+        # Route this worker to the committed CPQ operation, leaving Temporal jobs
+        # visible but out of the isolated transport test.
+        with w.transaction('fixture-sales',ORG) as (cur,_):
+            cur.execute("UPDATE ntt_jobs SET available_at=clock_timestamp()+interval '1 day' WHERE org_id=%s AND kind<>'cpq_delivery'",(ORG,))
+        assert worker.run_once('fixture-architect',ORG,heartbeat=False)
+        if operating_mode=='planning':
+            with w.transaction('fixture-sales',ORG) as (cur,_):
+                cur.execute("SELECT status FROM ntt_jobs WHERE kind='cpq_delivery'");assert cur.fetchone()[0]=='retry'
+                cur.execute("UPDATE ntt_jobs SET available_at=clock_timestamp() WHERE kind='cpq_delivery'")
+            # A fresh worker iteration recovers the uncertain write with the same key.
+            assert worker.run_once('fixture-architect',ORG,heartbeat=False)
+        with w.transaction('fixture-sales',ORG) as (cur,_):
+            cur.execute('SELECT result FROM ntt_cpq_outbox WHERE release_id=%s',(release_id,));result=cur.fetchone()[0]
         assert result['status'] == 'reconciled' and result['quote_ready'] is True
-        assert calls == ['POST', 'GET']
+        expected_calls=['POST','POST','GET'] if operating_mode=='planning' else ['POST','GET']
+        assert calls == expected_calls
+        assert len(set(destinations))==1, "CPQ retries must retain the original destination."
         assert cpq.dispatch('fixture-sales', ORG, release_id, {'role': 'sales'}, transport=transport) == result
-        assert calls == ['POST', 'GET'], 'An already reconciled release must not duplicate CPQ writes.'
+        assert calls == expected_calls, 'An already reconciled release must not duplicate CPQ writes.'
         persisted = simulator_module.SQLiteCPQSimulator(artifact_dir / 'cpq.sqlite3').inventory()
         assert len(persisted['quotes']) == 1
         assert len(persisted['quotes'][0]['line_ids']) == len(deal['pricing']['lines'])
@@ -302,6 +366,10 @@ def test_clean_rvtools_through_real_release_and_durable_cpq(isolated_workspace, 
                       simulator=persisted, source_inventory_preserved=True,
                       note='Backend acceptance passed in an isolated tenant/schema with synthetic test evidence and local CPQ transport. This does not establish a real Oracle integration or browser walkthrough.')
         with w.transaction('fixture-sales', ORG) as (cur, _):
+            from services.ntt.readiness import integrity
+            assert all(c['status']=='pass' for c in integrity(cur,ORG,isolated_workspace['workspace_id']))
+            cur.execute('SELECT count(*) FROM ntt_quote_lines WHERE release_id=%s',(release_id,));assert cur.fetchone()[0]==len(deal['pricing']['lines'])
+            cur.execute("SELECT status FROM ntt_jobs WHERE kind='cpq_delivery' AND payload->>'release_id'=%s",(release_id,));assert cur.fetchone()[0]=='succeeded'
             cur.execute('SELECT revision,actor,role,action,detail,created_at FROM ntt_events WHERE deal_id=%s ORDER BY created_at', (deal['id'],))
             audit = [{'revision': row[0], 'actor': row[1], 'role': row[2], 'action': row[3], 'detail': row[4], 'at': row[5].isoformat()} for row in cur.fetchall()]
             cur.execute('SELECT snapshot FROM ntt_releases WHERE id=%s', (release_id,))

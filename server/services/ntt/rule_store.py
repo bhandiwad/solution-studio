@@ -34,14 +34,25 @@ def publish(cur, org, wid, user, role, rules, message):
         deal = service.load(cur, org, wid, str(ident)); revision = deal['revision'] + 1
         cur.execute("UPDATE ntt_deals SET status='draft',approvals='{}',revision=%s,updated_at=clock_timestamp() WHERE org_id=%s AND workspace_id=%s AND id=%s", (revision, org, wid, ident))
         service.event(cur, org, wid, ident, revision, user, role, 'rules_changed', {'message': message + f' Policy version {version}. Prior approvals invalidated; review is required.'})
-    # Preserve unchanged exception decisions while recording the policy-equivalence check.
-    cur.execute("SELECT id,approvals,revision FROM ntt_deals WHERE org_id=%s AND workspace_id=%s AND status IN ('in_review','approved') AND approvals ? 'business_head'",(org,wid))
-    for ident,approvals,revision in cur.fetchall():
-        decision=approvals['business_head']
+    # Rebind only decisions that were demonstrably current under the prior pack.
+    # A publication counter is not a commercial change. Never upgrade an already
+    # stale or unauthenticated decision, and never mutate a released snapshot.
+    cur.execute("SELECT id,solution,approvals,revision FROM ntt_deals WHERE org_id=%s AND workspace_id=%s AND status IN ('in_review','approved')",(org,wid))
+    from .release import binding_matches, approval_binding
+    next_book={'version':version,'rules':rules}
+    for ident,solution,approvals,revision in cur.fetchall():
+        updated=deepcopy(approvals)
+        prior_binding=approval_binding(solution,prior)
+        next_binding=approval_binding(solution,next_book)
+        for decision in updated.values():
+            if decision.get('status')=='approved' and binding_matches(solution,prior,decision,expected=prior_binding):
+                decision.update(next_binding)
+        decision=updated.get('business_head',{})
         if decision.get('rule_version')==prior['version']:
             decision.update(rule_version=version,previous_rule_version=prior['version'],policy_revalidated=True)
-            cur.execute('UPDATE ntt_deals SET approvals=%s WHERE org_id=%s AND workspace_id=%s AND id=%s',(versions.canonical(approvals),org,wid,ident))
-            service.event(cur,org,wid,ident,revision,user,role,'policy_revalidated',{'from':prior['version'],'to':version,'reason':'No applicable rule changed; original approval retained.'})
+        if updated!=approvals:
+            cur.execute('UPDATE ntt_deals SET approvals=%s WHERE org_id=%s AND workspace_id=%s AND id=%s',(versions.canonical(updated),org,wid,ident))
+            service.event(cur,org,wid,ident,revision,user,role,'policy_revalidated',{'from':prior['version'],'to':version,'reason':'No applicable rule changed; original decision retained.'})
     return current(cur, org, wid)
 
 

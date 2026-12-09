@@ -60,6 +60,9 @@ def test_detail_releases_read_transaction_before_processing_and_preserves_role_c
         finally:active['value']=False
     monkeypatch.setattr(service.w,'transaction',transaction)
     monkeypatch.setattr(service.w,'get',lambda *args:None)
+    from services.platform import scoped_access
+    from types import SimpleNamespace
+    monkeypatch.setattr(scoped_access,'context',lambda *args:SimpleNamespace(application='ntt'))
     from services.ntt import identity, release, tracking
     monkeypatch.setattr(identity,'enforce_request',lambda *args:None)
     def state(*args):

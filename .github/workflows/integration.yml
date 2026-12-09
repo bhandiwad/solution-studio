@@ -1,0 +1,69 @@
+name: Application Integration
+on:
+  workflow_dispatch:
+    inputs:
+      host_image:
+        description: 'Approved AgentFabric test image pinned as registry/repository@sha256:digest'
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HOST_IMAGE: ${{ inputs.host_image }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify application payload and installer
+        run: |
+          python scripts/verify_manifest.py
+          python -m unittest discover -s tests -v
+      - name: Validate immutable host reference
+        run: |
+          python - <<'PY'
+          import os,re
+          assert re.fullmatch(r'[a-zA-Z0-9./:_-]+@sha256:[a-f0-9]{64}',os.environ['HOST_IMAGE']), 'Pin an approved image digest'
+          PY
+      - name: Authenticate to the approved registry
+        if: ${{ vars.AGENTFABRIC_REGISTRY != '' }}
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ vars.AGENTFABRIC_REGISTRY }}
+          username: ${{ secrets.AGENTFABRIC_REGISTRY_USER }}
+          password: ${{ secrets.AGENTFABRIC_REGISTRY_TOKEN }}
+      - name: Fetch qualified host
+        run: docker pull "$HOST_IMAGE"
+      - name: Start isolated database
+        run: docker run -d --name ntt-ci-db --network none -e POSTGRES_PASSWORD=ci-disposable-only -e POSTGRES_DB=ntt_ci postgres:16-alpine
+      - name: Wait for database
+        run: |
+          for attempt in $(seq 1 30); do
+            if docker exec ntt-ci-db pg_isready -U postgres -d ntt_ci; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Domain and integration regressions
+        run: |
+          docker run --rm --network container:ntt-ci-db \
+            -v "$PWD/server/services/ntt:/app/services/ntt:ro" \
+            -v "$PWD/server/services/context_handler:/app/services/context_handler:ro" \
+            -v "$PWD/server/routes/ntt.py:/app/routes/ntt.py:ro" \
+            -v "$PWD/server/utils/auth/oauth2_state_cache.py:/app/utils/auth/oauth2_state_cache.py:ro" \
+            -v "$PWD/server/tests/ntt:/app/tests/ntt:ro" \
+            -v "$PWD/scripts:/opt/ntt-scripts:ro" \
+            -v "$PWD/deploy/oci:/opt/ntt-deploy:ro" \
+            -v "$PWD/artifacts/ntt:/app/artifacts/ntt:ro" \
+            -e PYTHONPATH=/app:/app/tests/ntt:/opt/ntt-scripts -e PLATFORM_DB_TEST=1 -e NTT_RFP_DB_TEST=1 \
+            -e NTT_WALKTHROUGH_FIXTURES=/opt/ntt-scripts/fixtures \
+            -e NTT_WALKTHROUGH_WORKBOOK=/app/artifacts/ntt/NTT_RVTools_Clean_24VMs.xlsx \
+            -e POSTGRES_HOST=127.0.0.1 -e POSTGRES_PORT=5432 \
+            -e POSTGRES_DB=ntt_ci -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=ci-disposable-only \
+            "$HOST_IMAGE" sh -ec '
+              python -m pytest tests/ntt -q -p no:cacheprovider --tb=short
+              NTT_WALKTHROUGH_TEST=1 python -m pytest tests/ntt/test_walkthrough_acceptance.py -q -p no:cacheprovider --tb=short
+            '
+      - name: Remove disposable database
+        if: always()
+        run: docker rm -f ntt-ci-db

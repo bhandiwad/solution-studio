@@ -156,11 +156,71 @@ def voice_input(user_id):
         return voice.transcribe(audio.read(voice.MAX_AUDIO+1),audio.mimetype)
     return respond(run)
 
+@ntt_bp.route('/customers',methods=['GET','POST'])
+@require_permission('platform','read')
+def customers(user_id):
+    from services.ntt.accounts import manage
+    return respond(lambda:manage(user_id,get_org_id_from_request(),body() if request.method=='POST' else None,request.args.get('role')))
+
 @ntt_bp.route('/connections',methods=['GET','POST'])
 @require_permission('platform','read')
 def connections(user_id):
     from services.ntt.connectors import manage
     return respond(lambda:manage(user_id,get_org_id_from_request(),body() if request.method=='POST' else None,request.args.get('role')))
+
+@ntt_bp.post('/connections/preview')
+@require_permission('platform','read')
+def connection_preview(user_id):
+    from services.ntt.connectors import preview_records
+    return respond(lambda:preview_records(user_id,get_org_id_from_request(),body()))
+
+@ntt_bp.post('/connections/sync')
+@require_permission('platform','read')
+def connection_sync(user_id):
+    from services.ntt.sync import enqueue
+    return respond(lambda:enqueue(user_id,get_org_id_from_request(),body()))
+
+@ntt_bp.get('/connections/snapshots')
+@require_permission('platform','read')
+def connection_snapshots(user_id):
+    from services.ntt.sync import listing
+    return respond(lambda:listing(user_id,get_org_id_from_request(),request.args.get('role')))
+
+@ntt_bp.post('/connections/customer-mapping')
+@require_permission('platform','read')
+def connection_customer_mapping(user_id):
+    from services.ntt.sync import map_customer
+    return respond(lambda:map_customer(user_id,get_org_id_from_request(),body()))
+
+@ntt_bp.route('/connections/accounts',methods=['GET','POST'])
+@require_permission('platform','read')
+def connection_accounts(user_id):
+    from services.ntt.sync import crm_accounts
+    return respond(lambda:crm_accounts(user_id,get_org_id_from_request(),request.args.get('role'),body() if request.method=='POST' else None))
+
+@ntt_bp.post('/connections/inventory-preview')
+@require_permission('platform','read')
+def connection_inventory_preview(user_id):
+    from services.ntt.sync import inventory_preview
+    return respond(lambda:inventory_preview(user_id,get_org_id_from_request(),body()))
+
+@ntt_bp.route('/operations',methods=['GET','POST'])
+@require_permission('platform','read')
+def operations(user_id):
+    from services.ntt.jobs import manage
+    return respond(lambda:manage(user_id,get_org_id_from_request(),request.args.get('role'),body() if request.method=='POST' else None))
+
+@ntt_bp.get('/monitoring')
+@require_permission('platform','read')
+def monitoring(user_id):
+    from services.ntt.monitoring import report
+    return respond(lambda:report(user_id,get_org_id_from_request(),request.args.get('role')))
+
+@ntt_bp.get('/readiness')
+@require_permission('platform','read')
+def readiness(user_id):
+    from services.ntt.readiness import report
+    return respond(lambda:report(user_id,get_org_id_from_request(),request.args.get('role')))
 
 @ntt_bp.post('/connections/test')
 @require_permission('platform','read')
@@ -179,13 +239,15 @@ def template_preview(user_id):
         with w.transaction(user_id,org) as (cur,manager):
             wid=service.workspace(cur,user_id,org,manager);role,_=service.access(cur,user_id,org,wid,payload.get('role'))
             if role not in ('sales','architect'):raise w.Forbidden('Sales or architect access is required.')
-        if payload.get('customer_id') not in {c['id'] for c in service.CUSTOMERS}:raise ValueError('Choose a customer.')
+            from services.ntt.accounts import get as customer_record
+            customer=customer_record(cur,org,wid,payload.get('customer_id'))
         solution=blueprints.build(payload.get('template_id'),payload.get('template_version'),payload['customer_id'],payload.get('name'),payload.get('parameters'))
         from services.ntt.design import compile_solution
         if payload.get('target'):solution['platform']=payload['target']
         if solution['mode']=='dedicated' and solution.get('platform')=='openshift_virtualization':solution.setdefault('management',{})['profile']='ntt_dpc'
         solution=compile_solution(solution)
-        solution['discount']=next(c['discount'] for c in service.CUSTOMERS if c['id']==payload['customer_id'])
+        solution['discount']=customer['discount']
+        solution['customer_profile']=customer
         from services.ntt.catalog import catalog
         return {'solution':solution,'pricing':price(solution),'checks':checks(solution),'catalog':catalog(role!='customer',solution.get('pricebook'))}
     return respond(run)

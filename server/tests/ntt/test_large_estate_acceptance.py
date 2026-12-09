@@ -104,8 +104,17 @@ def test_large_estate_dr_change_and_stakeholder_approval(isolated_workspace, mon
     assert result['quote_ready'] and result['status']=='reconciled'
     assert cpq.dispatch('fixture-sales',ORG,rid,{'role':'sales'},transport=transport)==result
     assert calls==['POST','GET']
+    from concurrent.futures import ThreadPoolExecutor
+    from time import perf_counter
+    def measured_read(_):
+        started=perf_counter();read=service.detail('fixture-sales',ORG,deal['id'],'sales')
+        assert read['release_state']['quote_ready'] and len(read['solution']['workloads'])==150
+        return round((perf_counter()-started)*1000,2)
+    with ThreadPoolExecutor(max_workers=4) as readers:
+        read_ms=list(readers.map(measured_read,range(4)))
     report={'workloads':150,'source_cores':576,'initial_savings':initial,'dr_savings':dr,
             'approvals':deal['approvals'],'pricing_with_dr_and_discount':deal['pricing'],
             'approval_reset_on_dr_change':True,'no_synthetic_attestations':True,
-            'exports':exports,'cpq':'Local simulator reconciled; no live quote sent'}
+            'exports':exports,'concurrent_detail_read_ms':read_ms,
+            'cpq':'Local simulator reconciled; no live quote sent'}
     Path('/tmp/ntt150-acceptance-report.json').write_text(json.dumps(report,indent=2,default=str))

@@ -1,10 +1,10 @@
 ARG AGENTFABRIC_IMAGE=agentfabric:google-oauth-api-20261113
 FROM ${AGENTFABRIC_IMAGE}
 USER root
-COPY server/ /app/
+COPY --chmod=755 server/ /app/
 COPY server/harness/src/pandita_harness/ /app/pandita_harness/
-COPY scripts/ /opt/ntt-scripts/
-COPY deploy/oci/ /opt/ntt-deploy/
+COPY --chmod=755 scripts/ /opt/ntt-scripts/
+COPY --chmod=755 deploy/oci/ /opt/ntt-deploy/
 RUN python /opt/ntt-scripts/install_d2.py && d2 version
 ENV PYTHONDONTWRITEBYTECODE=1
 USER app

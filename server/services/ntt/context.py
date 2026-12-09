@@ -141,7 +141,8 @@ def upload(user, org, data, filename, payload, *, background=True):
             if scope=='deal':
                 customer = service.load(cur,org,wid,deal,lock=False)['customer_id']
             elif scope=='customer':
-                if customer not in {c['id'] for c in service.CUSTOMERS}:
+                from .accounts import list_accounts
+                if customer not in {c['id'] for c in list_accounts(cur,org,wid)}:
                     cur.execute('SELECT 1 FROM ntt_deals WHERE org_id=%s AND workspace_id=%s AND customer_id=%s LIMIT 1',(org,wid,customer))
                     if not cur.fetchone():raise ValueError('Choose a customer in this workspace.')
                 deal=None
@@ -157,6 +158,9 @@ def upload(user, org, data, filename, payload, *, background=True):
         cur.execute('INSERT INTO ntt_context_versions(org_id,workspace_id,document_id,version,filename,sha256,content,created_by) VALUES(%s,%s,%s,%s,%s,%s,%s,%s)',(org,wid,ident,row['revision'],filename[:200],digest,data,user))
         record(cur,org,wid,row,user,'uploaded',{'sha256':digest})
         row=load(cur,org,wid,ident)
+        from . import jobs
+        queued=jobs.enqueue(cur,org,wid,user,role,'context_parse',str(ident)+':'+str(row['revision'])+':'+row['updated_at'],{'document_id':str(ident),'revision':row['revision']}) if background else None
+    if queued:return {**row,'job_id':queued,'status':'processing'}
     if background:
         if not submit_processing(user,org,ident,row,payload.get('role')):
             return detail(user,org,ident,payload.get('role'))
@@ -209,7 +213,9 @@ def mutate(user,org,ident,payload):
         else:raise ValueError('Choose publish, archive or retry.')
         record(cur,org,wid,row,user,action)
         row=load(cur,org,wid,ident)
-    if action=='retry':submit_processing(user,org,ident,row,payload.get('role'))
+        from . import jobs
+        queued=jobs.enqueue(cur,org,wid,user,role,'context_parse',str(ident)+':'+str(row['revision'])+':'+row['updated_at'],{'document_id':str(ident),'revision':row['revision']}) if action=='retry' else None
+    if action=='retry' and not queued:submit_processing(user,org,ident,row,payload.get('role'))
     return detail(user,org,ident,payload.get('role'))
 
 

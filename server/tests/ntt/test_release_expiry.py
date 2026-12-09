@@ -118,6 +118,7 @@ def test_expiry_during_result_transaction_is_persisted_with_external_ids(monkeyp
             if sql.startswith('UPDATE ntt_cpq_outbox SET status=%s'):
                 stored.update(status=args[0], result=json.loads(args[1]))
         def fetchone(self):
+            if self.sql=="SELECT to_regclass('ntt_jobs')": return (None,)
             if self.sql.startswith('SELECT idempotency_key'): return ('stable-key', 'pending', {}, False)
             if self.sql.startswith('SELECT specification'): return (specification(),)
             if 'RETURNING release_id' in self.sql: return ('release-1',)

@@ -66,3 +66,24 @@ This records accepted user direction, not proof that all requirements are implem
 - Measure current load/chat/apply/review paths before a demo; prioritize stability and don't reuse historical timings/test counts as current evidence.
 - Inspect `server/services/ntt/`, `client/src/app/ntt/` and their imports. Workflow: `docs/NTT_PROPOSAL_WORKFLOW.md`; integrations: `docs/ntt/v04-integration-contracts.md`; source history: `docs/ntt/rvtools-metadata-and-guest-support.md`, `source-licence-pricing.md`, `migration-implementation.md`.
 - Treat older notes as inspection aids where this baseline supersedes their hardware, RFP, source-core or strict-review assumptions.
+
+## Production foundation (9 December 2026)
+
+- `NTT_OPERATING_MODE=production` is an operator setting, never a request parameter. It requires the domain migration and enterprise identity; demo-admin impersonation cannot enter this mode. Planning remains available for the existing workspace until NTT identity and commercial inputs are supplied.
+- Published applicable rules, engine and prices bind approvals. A global rulebook version change without an applicable content change does not invalidate a v2 approval. Legacy releases retain their original immutable evidence.
+- Monthly rounded BoM line totals are the payable schedule. Contract value is monthly subtotal times term plus setup. Annual reference rates are converted before line rounding. The changed pricing binding requires a fresh review; old released snapshots are not rewritten.
+- The additive domain ledger captures immutable design revisions and relational resources/relationships. The editable JSON aggregate remains authoritative for edits; ledger records are derived transactionally, not independently editable. Current revisions are backfilled; incomplete historical events are not presented as complete reconstructed designs.
+- Production rule publication requires expected outcomes for at least two different scenario outcomes (or confirmed absence in two retirement scenarios) and a publisher who did not author any revision of that draft.
+- Connector schema previews are read-only and do not imply synchronisation, customer mapping, product approval or a live NTT integration.
+- Domain migration v2 derives revision-scoped inventory, requirements, catalog/calculation, review and quote records transactionally. The solution JSON remains the sole editing aggregate; do not add a second editable copy or rewrite historical quotes at current prices.
+- Context/RFP extraction, delegated analysis, sync, review dispatch and CPQ use the durable application worker when v2 is installed. Preserve original actor, operation key, destination revision and lease fencing on retries. Synced catalog data does not grant commercial approval.
+
+- Domain v3 separates non-interactive operations grants from human business roles.
+  Never assign service principals to architect/product/finance/delivery review queues.
+  Every job retains its originating actor and rechecks authority before work and completion.
+- `NTT_LAUNCH_SCOPE` is server-owned. Assessments do not require every connector;
+  quote issuance, sync and billing require their own enabled scope in production.
+  Outside-scope checks remain explicitly outside scope, never silently counted as passes.
+- Operational health includes worker liveness, overdue work, lease loss and failed jobs
+  with owners/remedies. Database or backup evidence failures must not produce green status.
+  Keep monitoring on loopback and configure actual alert destinations before production.

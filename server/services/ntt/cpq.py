@@ -216,6 +216,8 @@ def deliver(record, key, specification, transport=None):
 
 
 def dispatch(user, org, release_id, payload=None, transport=None):
+    from .launch_scope import require
+    require('quoting')
     from . import service, rule_store
     payload = payload or {}
     with w.transaction(user, org) as (cur, manager):
@@ -224,10 +226,13 @@ def dispatch(user, org, release_id, payload=None, transport=None):
         if role not in ('sales', 'architect', 'product', 'finance'):
             raise w.Forbidden('Commercial or solution review access is required for CPQ delivery.')
         record = release.load(cur, org, wid, release_id)
+        from .production import enabled
+        if enabled() and record['snapshot'].get('operating_mode') != 'production':
+            raise w.Conflict('This is a planning release. Create and approve a production revision before CPQ delivery.')
         if release.is_expired(record['snapshot']):
             raise w.Conflict('This released quote has expired. Review and release a current revision.')
         deal = service.load(cur, org, wid, record['deal_id'])
-        if deal['revision'] != record['revision'] or deal['status'] != 'approved' or release.approval_binding(deal['solution'], rule_store.current(cur, org, wid)) != record['snapshot']['binding']:
+        if deal['revision'] != record['revision'] or deal['status'] != 'approved' or not release.binding_matches(deal['solution'], rule_store.current(cur, org, wid), record['snapshot']['binding'], record['snapshot'].get('rulebook')):
             raise w.Conflict('This release was superseded. Complete review and release the current revision.')
         cur.execute('''SELECT idempotency_key,status,result,(lease_until>clock_timestamp()) FROM ntt_cpq_outbox
  WHERE org_id=%s AND workspace_id=%s AND release_id=%s FOR UPDATE''', (org, wid, release_id))
@@ -239,8 +244,17 @@ def dispatch(user, org, release_id, payload=None, transport=None):
         if row[1] == 'processing' and row[3]:
             return {'status': 'processing', 'quote_ready': False}
         key = row[0]
-        cur.execute('SELECT specification FROM ntt_connections WHERE org_id=%s AND workspace_id=%s AND kind=%s ORDER BY revision DESC LIMIT 1', (org, wid, 'oracle_cpq'))
-        configured = cur.fetchone(); spec = configured[0] if configured else {}
+        from . import jobs
+        durable=jobs.installed(cur)
+        pinned=None
+        if durable:
+            cur.execute('SELECT connection_revision FROM ntt_cpq_outbox WHERE org_id=%s AND workspace_id=%s AND release_id=%s',(org,wid,release_id))
+            pinned=cur.fetchone()[0]
+        cur.execute('SELECT specification,revision FROM ntt_connections WHERE org_id=%s AND workspace_id=%s AND kind=%s'+(' AND revision=%s' if pinned else ' ORDER BY revision DESC LIMIT 1'),
+                    (org,wid,'oracle_cpq',pinned) if pinned else (org,wid,'oracle_cpq'))
+        configured=cur.fetchone();spec=configured[0] if configured else {}
+        if durable and configured and not pinned:
+            cur.execute('UPDATE ntt_cpq_outbox SET connection_revision=%s WHERE org_id=%s AND workspace_id=%s AND release_id=%s',(configured[1],org,wid,release_id))
         claim = str(uuid.uuid4())
         cur.execute("UPDATE ntt_cpq_outbox SET status='processing',claim_id=%s,attempts=attempts+1,lease_until=clock_timestamp()+interval '60 seconds',updated_at=clock_timestamp() WHERE org_id=%s AND workspace_id=%s AND release_id=%s", (claim, org, wid, release_id))
     # All remote I/O happens after the transaction containing the claim commits.
@@ -254,7 +268,7 @@ def dispatch(user, org, release_id, payload=None, transport=None):
         service.workspace(cur, user, org, manager)
         service.access(cur, user, org, wid, payload.get('role'))
         current = service.load(cur, org, wid, record['deal_id'])
-        if current['revision'] != record['revision'] or current['status'] != 'approved' or release.approval_binding(current['solution'], rule_store.current(cur, org, wid)) != record['snapshot']['binding']:
+        if current['revision'] != record['revision'] or current['status'] != 'approved' or not release.binding_matches(current['solution'], rule_store.current(cur, org, wid), record['snapshot']['binding'], record['snapshot'].get('rulebook')):
             result = {**result, 'quote_ready': False, 'superseded': True}
         result = _expiry_result(record, result)
         cur.execute('UPDATE ntt_cpq_outbox SET status=%s,result=%s,lease_until=NULL,updated_at=clock_timestamp() WHERE org_id=%s AND workspace_id=%s AND release_id=%s AND claim_id=%s RETURNING release_id',

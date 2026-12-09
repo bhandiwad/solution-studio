@@ -71,3 +71,64 @@ This is a single-VM deployment with renewable Vault tokens and file-based Vault 
 Private raw reports and credentials are kept outside Git in the deployment's `runtime` directory locally and `validation`/`secrets` directories on the VM. The account handover file is not a repository artifact.
 
 Deployed backend image: `sha256:fe33892d4f93dfd25c4ab39e580722ab31c18c329194b89c32eada871fff59a3`. Oracle gateway image: `sha256:1214ff64e027843955cb83af027128f59baad187fb30a62d634c360741bfe48c`. Vercel deployment: `dpl_JAuu2BYm7MVRwCjULKKHNFnch4ug`.
+
+
+## Oracle Upgrade — 9 December 2026
+
+The API, dedicated Temporal worker, durable operations worker and Oracle UI gateway
+are deployed as the `20261209` images. The matching Vercel frontend was built and promoted to the canonical public address.
+Vercel reports deployment `dpl_CRAp3ecuii1P6MXT97i3TafpaxoJ` Ready. The previous
+frontend deployment is `dpl_GneeGBT2HsyQbaCgSH2mBQcHzMT3` for rollback.
+The gateway UI remains available at the temporary HTTPS gateway above.
+
+- Backed up the live database, restored into an isolated rehearsal database and
+  ran both the domain migration and the host release migration. The restricted
+  runtime identity passed its DDL/RLS checks. The live cutover took a second backup.
+- Seven existing opportunities and two released snapshots retained identical
+  hashes across migration. All five relational-integrity checks passed afterward.
+- Provisioned a non-interactive operations identity with workspace scope. The
+  durable worker has a current heartbeat; no customer credential was printed.
+- Hosted acceptance through Vercel passed the 24-VM import, assessment, architecture,
+  four persona reviews, immutable release and PDF/Word/SVG exports. Temporal
+  independently completed the review workflow. This uses synthetic review evidence,
+  not actual NTT sign-off. Validation deal: `a4dcc922-3fea-45cb-892d-541252a33700`.
+- Live Design Together preserved 10 RHEL 9 VMs and no DR through propose/apply.
+  Context extraction and RFP parsing/analysis completed through the durable worker.
+  The RFP recorded three real specialist contributions. No manual analysis-step
+  calls were needed. Validation RFP: `8bc9346a-03b9-4ece-8dc9-fd0a6e495708`.
+- Sixty domain requests had median 0.68 s, observed p95 1.06 s and maximum 1.48 s.
+  Live model generation took 17.75 s. These are sequential acceptance observations,
+  not load-test results or latency commitments.
+- Anonymous workspace access is denied. CPQ remains unconfigured: release stays
+  unready for sending, and its durable delivery is visibly held for operator review.
+  No quote or invoice was sent. NTT identity, approved rates and connector contracts
+  still need configuration and live acceptance before production qualification.
+- All four CareerCalling containers and seven unchanged NTT dependency containers
+  retained their IDs and start times. CareerCalling and NTT readiness returned 200.
+- At the user's request, stopped the separate `agentfabric-cloud` stack (20
+  containers) and its managed workspace (3 containers). Volumes, images and
+  configuration remain intact. Shared Nginx was neither restarted nor reconfigured.
+
+Release sources, image metadata, both database backups, previous compose settings
+and private verification reports are retained under
+`/home/ubuntu/solution-studio/releases/20261209`. The active compose overlay is
+`/home/ubuntu/solution-studio/release/compose.override.yaml`. Runtime secrets stay
+in the existing private secrets directory. Do not start the separate AgentFabric
+stack as part of a Solution Studio rollout.
+
+Rollback requires the previous API/gateway images and the corresponding host schema
+revision stamp; preserve additive domain tables and all writes made after cutover.
+Restore the database backup only under an explicit recovery decision that accounts
+for subsequent business writes. Do not use `down -v` or shared-host pruning.
+
+### Vercel Publication Verification
+
+All 101 staged client application files matched the release manifest. The Next.js
+production build, type check and static generation passed. After promotion, the
+canonical hostname resolved to the new deployment. A real credentials session
+loaded `/ntt` and all 21 referenced scripts; the Operations, readiness and Customers
+API reads passed. The saved 24-VM validation opportunity remained approved and its
+release correctly remained unready for CPQ sending. A browser check rendered the
+public sign-in screen. CareerCalling still returned HTTP 200; its container IDs and
+start times, plus the seven unchanged NTT dependencies, matched the pre-upgrade
+snapshot. No further database or worker restart was needed for Vercel publication.

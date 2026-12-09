@@ -28,7 +28,7 @@ def roster(cur,org,wid):
         JOIN users u ON u.id=m.user_id AND u.org_id=m.org_id
         JOIN platform_workspace_members p ON p.org_id=m.org_id AND p.workspace_id=m.workspace_id
           AND p.user_id=m.user_id AND p.enabled
-        WHERE m.org_id=%s AND m.workspace_id=%s ORDER BY u.name,m.user_id''',(org,wid))
+        WHERE m.org_id=%s AND m.workspace_id=%s AND m.user_id NOT LIKE 'svc:%%' ORDER BY u.name,m.user_id''',(org,wid))
     people=[{'user_id':str(user),'name':name or None,'roles':list(REVIEW_ROLES) if role=='demo-admin' else [role],
              'administrator':role=='demo-admin'} for user,name,role in cur.fetchall()]
     cur.execute('SELECT id,name,role FROM ntt_review_personas WHERE org_id=%s AND workspace_id=%s AND enabled ORDER BY name',(org,wid))
@@ -87,28 +87,28 @@ def read_data(cur,org,wid,idents):
     for ident,revision,actor,role,action,at,data in cur.fetchall():
         events[str(ident)].append({'revision':revision,'actor':actor,'role':role,'action':action,'at':timestamp(at),'data':data})
     cur.execute('''SELECT DISTINCT ON (r.deal_id) r.deal_id,r.id,r.revision,r.created_at,o.status,o.updated_at,
-        r.snapshot->'binding',r.snapshot->>'valid_until'
+        r.snapshot->'binding',r.snapshot->>'valid_until',
+        CASE WHEN r.snapshot->'binding'->>'binding_version'='2' THEN NULL ELSE r.snapshot->'rulebook' END
         FROM ntt_releases r JOIN ntt_cpq_outbox o ON o.org_id=r.org_id AND o.workspace_id=r.workspace_id AND o.release_id=r.id
         WHERE r.org_id=%s AND r.workspace_id=%s AND r.deal_id=ANY(%s::uuid[])
         ORDER BY r.deal_id,r.revision DESC''',(org,wid,idents))
     releases={str(row[0]):{'id':str(row[1]),'revision':row[2],'released_at':timestamp(row[3]),'status':row[4],
-                         'status_since':timestamp(row[5]),'binding':row[6],'valid_until':row[7]} for row in cur.fetchall()}
+                         'status_since':timestamp(row[5]),'binding':row[6],'valid_until':row[7],'rulebook':row[8] if len(row)>8 else None} for row in cur.fetchall()}
     return {'people':people,'events':events,'releases':releases}
 
 
 def compact_release(deal,record,book,*,now):
     """Version-bound list status; issuing/exporting still verifies the full release."""
     if not record:return {'status':'not_released','quote_ready':False}
-    from .release import pricebook_hash,required_roles
+    from .release import binding_matches,approval_binding,required_roles
     binding=record.get('binding') or {};approvals=deal.get('approvals',{})
+    expected=approval_binding(deal['solution'],book) if record['revision']==deal['revision'] and deal['status']=='approved' else None
     current=(record['revision']==deal['revision'] and deal['status']=='approved'
              and required_roles(deal['solution']).issubset(approvals)
              and all(a.get('status')=='approved' and a.get('actor') and a.get('decided_at')
-                     and all(a.get(key)==value for key,value in binding.items()) for a in approvals.values())
-             and binding.get('rulebook_version')==book['version']
-             and binding.get('rulebook_hash')==signature(book['rules'])
-             and binding.get('evaluator_version')==EVALUATOR_VERSION
-             and binding.get('pricebook_hash')==pricebook_hash(deal['solution']))
+                     and binding_matches(deal['solution'],book,a,expected=expected) for a in approvals.values())
+             and binding_matches(deal['solution'],book,binding,record.get('rulebook'),expected=expected))
+
     expiry=timestamp(record.get('valid_until'))
     expired=not expiry or datetime.fromisoformat(expiry)<=now
     return {**{key:record.get(key) for key in ('id','revision','released_at','status_since','valid_until')},

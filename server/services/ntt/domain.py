@@ -122,7 +122,7 @@ def validate(raw):
     data['pricebook']=data.get('pricebook','INR-2026-10-01')
     active_items=items_for(data['pricebook'])
     if any(n['sku']!='custom' and n['sku'] not in active_items for n in nodes):raise ValueError('This offering requires the current pricebook. Apply current catalog prices in Commercials before adding it.')
-    return {k:data[k] for k in ('context_sources','architecture_pattern','rfp','workload_inputs','guest_clusters','migration','management','workloads','intake','assumptions','cloud_snapshot','platform','baseline','recovery_plan','topology_version','facts','evidence','pricebook','name','brief','mode','region','recovery_region','term','discount','answers','nodes','edges') if k in data}
+    return {k:data[k] for k in ('customer_profile','context_sources','architecture_pattern','rfp','workload_inputs','guest_clusters','migration','management','workloads','intake','assumptions','cloud_snapshot','platform','baseline','recovery_plan','topology_version','facts','evidence','pricebook','name','brief','mode','region','recovery_region','term','discount','answers','nodes','edges') if k in data}
 
 def price(data):
     from .management import included
@@ -130,7 +130,6 @@ def price(data):
     billable=[n for n in data['nodes'] if not included(data,n['id'])]
     factor=(Decimal(100)-Decimal(str(data['discount'])))/100
     lines=[]
-    contract_total=Decimal(0)
     for n in billable:
         sku=priced_items.get(n['sku'])
         from .catalog import is_priced
@@ -143,13 +142,13 @@ def price(data):
         discounted=Decimal(str(base))*factor
         floor=(Decimal(str(sku['annual_floor']))/12 if sku.get('annual_floor') is not None and not sku['one_time'] else Decimal(str(sku['floor'])))
         unit=discounted.quantize(Decimal('.01'),rounding=ROUND_HALF_UP)
-        contract_total+=Decimal(str(base))*factor*n['quantity']*(1 if sku['one_time'] else data['term'])
         total=(Decimal(str(base))*factor*n['quantity']).quantize(Decimal('.01'),rounding=ROUND_HALF_UP)
         lines.append({'commitment_months':commitment,'committed_unit_price':float(base),'node':n['id'],'sku':sku['sku'],'name':n['label'],'quantity':n['quantity'],'unit':sku['unit'],'unit_price':float(unit),'list_price':sku['price'],'floor':float(floor),'total':float(total),'one_time':sku['one_time'],'below_floor':discounted<floor,'estimated':sku.get('price_status',sku.get('status'))=='estimated'})
-    recurring=sum(Decimal(str(x['total'])) for x in lines if not x['one_time'])
-    setup=sum(Decimal(str(x['total'])) for x in lines if x['one_time'])
+    recurring=sum((Decimal(str(x['total'])) for x in lines if not x['one_time']),Decimal(0))
+    setup=sum((Decimal(str(x['total'])) for x in lines if x['one_time']),Decimal(0))
+    contract_total=recurring*data['term']+setup
     from .catalog import currency_for
-    return {'complete':all(is_priced(priced_items.get(n['sku'])) for n in billable),'unpriced_nodes':[{'id':n['id'],'name':n['label'],'sku':n.get('template_sku'),'unit_price':None} for n in billable if not is_priced(priced_items.get(n['sku']))],'lines':lines,'monthly':float(recurring),'setup':float(setup),'contract':float(contract_total.quantize(Decimal('.01'),rounding=ROUND_HALF_UP)),'finance_required':data['discount']>10 or any(x['below_floor'] for x in lines),'pricebook':data.get('pricebook','INR-2026-10-01'),'currency':currency_for(data.get('pricebook'))}
+    return {'complete':all(is_priced(priced_items.get(n['sku'])) for n in billable),'unpriced_nodes':[{'id':n['id'],'name':n['label'],'sku':n.get('template_sku'),'unit_price':None} for n in billable if not is_priced(priced_items.get(n['sku']))],'lines':lines,'monthly':float(recurring),'setup':float(setup),'contract':float(contract_total.quantize(Decimal('.01'),rounding=ROUND_HALF_UP)),'rounding_policy':'monthly_line_half_up_contract_from_schedule_v1','finance_required':data['discount']>10 or any(x['below_floor'] for x in lines),'pricebook':data.get('pricebook','INR-2026-10-01'),'currency':currency_for(data.get('pricebook'))}
 
 def checks(data):
     items=[]

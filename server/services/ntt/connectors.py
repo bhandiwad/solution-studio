@@ -7,6 +7,7 @@ SYSTEMS={
  'oracle_cpq':{'name':'Oracle CPQ','purpose':'Accounts, product configuration, pricebooks, approvals and quote IDs','contract':'Commerce transaction and pricebook APIs → quote contract','mode':'not_connected'},
  'salesforce':{'name':'Salesforce','purpose':'Accounts, opportunities, contacts and sales stage','contract':'Account / Opportunity → customer and opportunity IDs','mode':'not_connected'},
  'billing':{'name':'Billing / subscription platform','purpose':'Active subscriptions, commitments, billing cycles and proration','contract':'Subscription API → recurring charges and commitment expiry','mode':'not_connected'},
+ 'capacity':{'name':'Capacity & serviceability','purpose':'Available regions, infrastructure pools and reservation validity','contract':'Capacity API → versioned availability and serviceability evidence','mode':'not_connected'},
  'catalog':{'name':'Catalog / custom API','purpose':'Approved SKUs, platform coverage, list and floor prices, effective dates','contract':'Product API → catalog items and versioned pricebook','mode':'not_connected'},
 }
 
@@ -21,7 +22,7 @@ def manage(user,org,payload=None,requested=None):
         if role=='customer':raise w.Forbidden('Internal workspace access is required.')
         rows=list_connections(cur,org,wid)
         if payload:
-            if not admin and role!='architect':raise w.Forbidden('Workspace administrator or architect access is required.')
+            if not (admin or manager) and role!='architect':raise w.Forbidden('Workspace administrator or architect access is required.')
             kind=payload.get('kind');old=next((r for r in rows if r['kind']==kind),None)
             if not old:raise ValueError('Choose a supported system.')
             if type(payload.get('revision')) is not int or payload['revision']!=old['revision']:raise w.Conflict('Connection settings changed. Reload before saving.')
@@ -47,19 +48,22 @@ def manage(user,org,payload=None,requested=None):
                 import json
                 contract=deepcopy(payload['contract'])
                 if not isinstance(contract,dict) or len(json.dumps(contract))>20000:raise ValueError('Provide a bounded integration contract object.')
-                if kind not in ('oracle_cpq','billing'):raise ValueError('Structured writeback and true-up contracts apply to CPQ or Billing.')
+                if kind not in ('oracle_cpq','billing','servicenow'):raise ValueError('Choose a supported CPQ, Billing or ServiceNow mapping.')
                 if payload.get('confirm_contract') is not True:raise ValueError('Explicitly confirm the integration mapping and operating contract before saving it.')
-                if not admin:raise w.Forbidden('Workspace administrator confirmation is required for integration contracts.')
+                if not (admin or manager):raise w.Forbidden('Workspace administrator confirmation is required for integration contracts.')
                 contract['confirmed_by']=user;contract['confirmed_at']=datetime.now(timezone.utc).isoformat()
-                if kind=='oracle_cpq':
+                if kind=='servicenow':
+                    from .cmdb_contract import validate
+                    contract=validate(contract)
+                elif kind=='oracle_cpq':
                     from .cpq import validate_contract
                 else:
                     from .billing_delta import validate_contract
-                validate_contract(contract)
+                if kind!='servicenow':validate_contract(contract)
             specification={'credential':credential,'endpoint':endpoint,'owner':w.text(payload.get('owner',''),'Owner',100,minimum=0),'mapping_notes':w.text(payload.get('mapping_notes',''),'Mapping notes',2000,minimum=0),'contract':contract}
             cur.execute('INSERT INTO ntt_connections(org_id,workspace_id,kind,revision,specification,created_by) VALUES(%s,%s,%s,%s,%s,%s)',(org,wid,kind,old['revision']+1,versions.canonical(specification),user))
             rows=list_connections(cur,org,wid)
-        return {'connections':rows,'can_manage':admin or role=='architect','can_confirm_contract':admin}
+        return {'connections':rows,'can_manage':admin or manager or role=='architect','can_confirm_contract':admin or manager}
 
 
 def test_read(user,org,payload):
@@ -67,7 +71,7 @@ def test_read(user,org,payload):
     import json
     with w.transaction(user,org) as (cur,manager):
         wid=service.workspace(cur,user,org,manager);role,admin=service.access(cur,user,org,wid,payload.get('role'))
-        if not admin and role!='architect':raise w.Forbidden('Workspace administrator or architect access is required.')
+        if not (admin or manager) and role!='architect':raise w.Forbidden('Workspace administrator or architect access is required.')
         kind=payload.get('kind')
         if kind not in SYSTEMS:raise ValueError('Choose a supported system.')
         cur.execute('SELECT revision,specification FROM ntt_connections WHERE org_id=%s AND workspace_id=%s AND kind=%s ORDER BY revision DESC LIMIT 1',(org,wid,kind))
@@ -92,3 +96,38 @@ def test_read(user,org,payload):
         if cur.fetchone()[0]!=old[0]+1:raise w.Conflict('Connection settings changed during the test; retry the current revision.')
         cur.execute('INSERT INTO ntt_connections(org_id,workspace_id,kind,revision,specification,created_by) VALUES(%s,%s,%s,%s,%s,%s)',(org,wid,kind,old[0]+2,versions.canonical({**spec,'test_status':status}),user))
         return {'connections':list_connections(cur,org,wid),'status':status}
+
+
+def preview_records(user, org, payload):
+    from services.platform import integrations, adapter_http
+    from .connector_records import preview
+    import json
+    with w.transaction(user, org) as (cur, manager):
+        wid=service.workspace(cur,user,org,manager,lock=False)
+        role,admin=service.access(cur,user,org,wid,payload.get('role'))
+        if not (admin or manager) and role!='architect':
+            raise w.Forbidden('An integration owner must preview external business data.')
+        kind=payload.get('kind')
+        if kind not in ('servicenow','salesforce','catalog'):
+            raise ValueError('Choose a supported business-data connector.')
+        cur.execute('SELECT revision,specification FROM ntt_connections WHERE org_id=%s AND workspace_id=%s AND kind=%s ORDER BY revision DESC LIMIT 1',(org,wid,kind))
+        row=cur.fetchone()
+        if not row or row[0]!=payload.get('revision'):
+            raise w.Conflict('Save the connection and preview its current revision.')
+        spec=row[1]
+        if not spec.get('credential') or not spec.get('endpoint'):
+            raise ValueError('Configure an authenticated read endpoint first.')
+    url=urlsplit(spec['endpoint'])
+    contract={'url':spec['endpoint'],'address':integrations.destination(spec['endpoint']),'credential':spec['credential']}
+    _,raw=adapter_http.request(contract,'GET',url.path or '/')
+    result=preview(kind,json.loads(raw))
+    # Discard data if the connection or permission changed while the request ran.
+    with w.transaction(user,org) as (cur,manager):
+        service.workspace(cur,user,org,manager,lock=False)
+        role,admin=service.access(cur,user,org,wid,payload.get('role'))
+        if not (admin or manager) and role!='architect':
+            raise w.Forbidden('Integration access changed. Reopen the connection.')
+        cur.execute('SELECT max(revision) FROM ntt_connections WHERE org_id=%s AND workspace_id=%s AND kind=%s',(org,wid,kind))
+        if cur.fetchone()[0]!=row[0]:
+            raise w.Conflict('The connection changed. Preview the latest configuration.')
+    return result

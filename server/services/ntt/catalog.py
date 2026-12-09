@@ -40,7 +40,9 @@ CLOUD_BY_ID={i['id']:i for provider in PROVIDERS for i in catalog_items(provider
 BY_ID={k:v for k,v in {**ACTIVE_BY_ID,**legacy.BY_ID,**CLOUD_BY_ID,**{i['id']:i for i in dpc_catalog_items() if i['id'] not in ACTIVE_BY_ID}}.items() if not forbidden_product(v)}
 
 def items_for(pricebook=None):
-    if pricebook==DPC_PRICEBOOK:return DPC_BY_ID
+    if pricebook==DPC_PRICEBOOK:
+        from .commercial_catalog import apply
+        return apply(DPC_BY_ID)
     if isinstance(pricebook,str) and pricebook.startswith('cloud/'):
         parts=pricebook.split('/')
         if len(parts)!=4:raise ValueError('Invalid cloud pricebook.')
@@ -50,17 +52,18 @@ def items_for(pricebook=None):
     return {k:v for k,v in legacy.items_for(pricebook).items() if not forbidden_product(v)}
 
 def currency_for(pricebook=None):
-    return 'USD' if pricebook==DPC_PRICEBOOK else 'INR'
+    return 'USD' if pricebook==DPC_PRICEBOOK or isinstance(pricebook,str) and pricebook.startswith('cloud/') else 'INR'
 
 def catalog(commercial=True,pricebook=PRICEBOOK):
     rows=deepcopy(list(items_for(pricebook).values()))
     if not commercial:
         for row in rows:
-            for key in ('floor','annual_floor','floor_basis'):row.pop(key,None)
+            for key in ('floor','annual_floor','floor_basis','approved_cost','cost_price','cost_status','cost_currency','cost_basis','commercial_approval'):row.pop(key,None)
     return rows
 
 def is_priced(item):
-    return bool(item) and isinstance(item.get('price'),(int,float)) and isinstance(item.get('floor'),(int,float))
+    import math
+    return bool(item) and all(type(item.get(k)) in (int,float) and math.isfinite(item[k]) and item[k]>=0 for k in ('price','floor'))
 
 def is_vm(sku):
     return sku in ('vm-s','vm-m','vm-l','vm-xl') or BY_ID.get(sku,{}).get('family')=='compute_vm'

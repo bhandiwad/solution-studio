@@ -117,7 +117,7 @@ def test_deal_revision_roles_approvals_and_audit(monkeypatch):
 
         from services.ntt.connectors import manage
         connections=manage('admin-a','a',requested='architect')
-        assert len(connections['connections'])==5
+        assert {'servicenow','salesforce','oracle_cpq','billing','catalog','capacity'} == {row['kind'] for row in connections['connections']}
         contract={'kind':'oracle_cpq','revision':0,'endpoint':'https://cpq.example.com','owner':'Commercial systems','mapping_notes':'Oracle account and transaction mapping','role':'architect'}
         assert next(c for c in manage('admin-a','a',contract)['connections'] if c['kind']=='oracle_cpq')['revision']==1
         with pytest.raises(w.Conflict):manage('admin-a','a',contract)

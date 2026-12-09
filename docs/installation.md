@@ -15,7 +15,7 @@ Verification on 16 November 2026: **29 backend checks passed, 3 live-provider ca
 
 ## Hosting
 
-Vercel deployment requires an externally reachable AgentFabric installation; Docker-only hostnames cannot be used. Hosting the backend and database is authorized, but provider, account and region are still to be supplied. No cloud resources have been provisioned.
+Vercel requires an externally reachable AgentFabric installation; Docker-only hostnames cannot be used. The `deploy/oci` templates describe the isolated Oracle VM stack. Check the actual deployed image and configuration before upgrading; this document does not establish the current live version. The December readiness and operations hardening changes were deployed to the isolated Solution Studio stack after a restored-database rehearsal. See `docs/ntt/qualification-hardening-2026-12-09.md` for the evidence and remaining NTT acceptance gates.
 
 Keep secrets and identity resolution on the server. Preserve document intake beyond [Vercel's 4.5 MB function request limit](https://vercel.com/docs/functions/limitations) through an authenticated upload origin or direct-upload contract. Do not expose the Flask API directly to browser-supplied identity headers or silently shrink the existing upload limits. Select and test the final routing with the hosted backend before publishing a working deployment URL.
 
@@ -50,6 +50,7 @@ Run host schema migrations using its migration/admin identity, not the restricte
 PYTHONPATH=server python scripts/migrate_ntt_customer_scope.py
 PYTHONPATH=server python scripts/migrate_ntt_rfp.py
 PYTHONPATH=server python scripts/migrate_ntt_context.py
+PYTHONPATH=server python scripts/migrate_ntt_domain.py
 ```
 
 Review the scripts against your host's migration procedure first. The context script installs the shared agent ledger and restricted `ntt_agent_runtime` role. None of these scripts assigns customer accounts or approves proposals.
@@ -63,3 +64,20 @@ Run the overlay installer without `--apply` to verify compatibility and count ch
 Rebuild the backend/frontend using the host deployment procedure, run the focused regression suite, then verify `/ntt` with the relevant role. Do not replace shared platform files wholesale. Keep real CPQ credentials disabled during local testing; connector simulation is not a live quote or invoice.
 
 `setup_ntt_reviewers.py` is an explicit walkthrough utility that provisions personas and may refresh/re-submit pending designs. It is not part of installation and must not run against production automatically. `seed_ntt_context_library.py` publishes labelled planning references only when deliberately invoked by an authorized actor.
+
+See [production foundation](ntt/production-foundation.md) for the new revision ledger, customer registry, approved-rate configuration, production access controls and remaining qualification work.
+
+The version-2 domain migration also installs workload/catalog/review/quote records
+and the durable job queue. Deploy `scripts/run_ntt_worker.py` as a separate supervised
+process with a provisioned NTT integration identity. API and worker must use the same
+mode and approved catalog. Use `--recover-pending --once` only when upgrading old
+unfinished requests after stopping the old workers. Run `scripts/check_ntt_readiness.py`
+for read-only integrity and configuration checks. Exact rollout and recovery behavior
+is documented in [production data and integrations](ntt/production-foundation.md).
+
+For the OCI template, set `NTT_WORKER_USER` and `NTT_WORKER_ORG` in the existing
+private backend environment and start the `durable` Compose profile after migration.
+It adds `ntt-operations` alongside the existing Temporal `ntt-worker`, with no new
+published port. The profile is opt-in so installing source files cannot silently
+start processing an existing tenant. This repository change does not start it on
+the deployed VM.

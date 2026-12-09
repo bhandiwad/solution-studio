@@ -1,0 +1,33 @@
+groups:
+  - name: ntt-solution-studio
+    rules:
+      - alert: NttMonitoringUnavailable
+        expr: up{job="ntt-solution-studio"} == 0
+        for: 2m
+        labels: {severity: critical, owner: platform-operations}
+        annotations: {summary: "Solution Studio monitoring is unavailable", runbook: "docs/ntt/operations-runbook.md#monitor-unavailable"}
+      - alert: NttOperationsWorkerStale
+        expr: ntt_operations_worker_alive == 0
+        for: 1m
+        labels: {severity: critical, owner: platform-operations}
+        annotations: {summary: "Solution Studio operations worker stopped reporting", runbook: "docs/ntt/operations-runbook.md#worker-stale"}
+      - alert: NttFailedOperations
+        expr: ntt_operations_failed_jobs > 0
+        for: 1m
+        labels: {severity: critical, owner: integration-operations}
+        annotations: {summary: "Solution Studio has failed background operations", runbook: "docs/ntt/operations-runbook.md#failed-operation"}
+      - alert: NttOperationsDelayed
+        expr: ntt_operations_oldest_overdue_seconds > 300 or ntt_operations_expired_leases > 0
+        for: 2m
+        labels: {severity: warning, owner: platform-operations}
+        annotations: {summary: "Solution Studio work is overdue or interrupted", runbook: "docs/ntt/operations-runbook.md#delayed-operation"}
+      - alert: NttBackupStale
+        expr: ntt_backup_age_seconds > 93600
+        for: 5m
+        labels: {severity: critical, owner: platform-operations}
+        annotations: {summary: "Solution Studio has no successful backup within 26 hours", runbook: "docs/ntt/operations-runbook.md#backup-stale"}
+      - alert: NttDiskLow
+        expr: ntt_disk_available_bytes < 5368709120
+        for: 5m
+        labels: {severity: warning, owner: platform-operations}
+        annotations: {summary: "Less than 5 GiB free on the Solution Studio host", runbook: "docs/ntt/operations-runbook.md#disk-low"}

@@ -84,6 +84,26 @@ services:
     depends_on: {ntt-api: {condition: service_healthy}, temporal: {condition: service_started}}
     mem_limit: 768m
     cpus: 0.5
+  ntt-operations:
+    <<: *api
+    profiles: [durable]
+    command: [python, /opt/ntt-deploy/operations_worker.py]
+    depends_on: {ntt-api: {condition: service_healthy}}
+    stop_grace_period: 2m
+    env_file: [../secrets/backend.env, ../secrets/provider.env, ../secrets/worker.env]
+    healthcheck: {test: [CMD, python, /opt/ntt-scripts/check_ntt_worker.py], interval: 30s, timeout: 12s, retries: 3, start_period: 120s}
+    mem_limit: 1g
+    cpus: 1
+  ntt-monitor:
+    <<: *api
+    profiles: [durable]
+    command: [python, /opt/ntt-deploy/monitor.py]
+    environment: {PGCONNECT_TIMEOUT: "5", PGOPTIONS: "-c statement_timeout=5000 -c lock_timeout=2000", DB_POOL_MIN: "1", DB_POOL_MAX: "2"}
+    env_file: [../secrets/backend.env, ../secrets/worker.env]
+    ports: ["127.0.0.1:9187:9187"]
+    volumes: [../monitoring:/monitor:ro]
+    mem_limit: 512m
+    cpus: 0.5
   ntt-web:
     image: ntt-solution-studio-web:20261116
     env_file: ../secrets/frontend.env

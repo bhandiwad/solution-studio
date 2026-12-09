@@ -98,13 +98,18 @@ def test_reading_partial_document_cannot_create_design():
 
 
 @pytest.mark.skipif(os.getenv('NTT_RFP_DB_TEST')!='1',reason='Isolated database opt-in')
-def test_upload_resume_reviews_and_release_gate(isolated_workspace):
+def test_upload_resume_reviews_and_release_gate(isolated_workspace,monkeypatch):
     with pytest.raises(w.Forbidden):rfp.upload('fixture-customer',ORG,workbook_bytes(),'migration.docx','customer')
     a=rfp.upload('fixture-sales',ORG,workbook_bytes(),'migration.docx','sales')
     duplicate=rfp.upload('fixture-sales',ORG,workbook_bytes(),'migration.docx','sales')
     # Word ZIP timestamps can differ between freshly generated sources; identical bytes deduplicate.
     raw=workbook_bytes();first=rfp.upload('fixture-sales',ORG,raw,'exact.docx','sales');again=rfp.upload('fixture-sales',ORG,raw,'renamed.docx','sales')
     assert first['id']==again['id']
+    from services.ntt import worker
+    from services.ntt import rfp_analysis
+    monkeypatch.setattr(rfp_analysis,'extract',lambda units,**kwargs:extracted(units))
+    for _ in range(20):
+        if not worker.run_once('fixture-architect',ORG,heartbeat=False):break
     a=rfp.step('fixture-sales',ORG,a['id'],{'role':'sales'},extractor=extracted)
     assert a['status']=='complete'
     assert rfp.step('fixture-sales',ORG,a['id'],{'role':'sales'},extractor=lambda _:pytest.fail('must not repeat'))['revision']==a['revision']

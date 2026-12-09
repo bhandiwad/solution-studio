@@ -135,6 +135,8 @@ def calculate(record, billing, effective_date):
 
 
 def preview(user, org, deal_id, payload):
+    from .launch_scope import require
+    require('billing')
     from . import service
     with w.transaction(user, org) as (cur, manager):
         wid = service.workspace(cur, user, org, manager)

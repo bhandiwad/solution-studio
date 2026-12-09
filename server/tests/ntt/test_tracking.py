@@ -148,7 +148,7 @@ def test_release_status_never_implies_sent_and_stale_bindings_never_quote_ready(
     assert stale['state']=='approved' and stale['next_actions'][0]['action']=='reopen_review'
     record['revision']=4
     changed=tracking.present(deal,data,'sales-a','sales',False,{**book,'version':2},now=NOW)
-    assert changed['state']=='approved'
+    assert changed['state']==expected  # A publication counter alone is not a policy change.
     record['valid_until']=T3
     expired=tracking.present(deal,data,'sales-a','sales',False,book,now=NOW)
     assert expired['state']=='quote_expired' and expired['state_since']==T3

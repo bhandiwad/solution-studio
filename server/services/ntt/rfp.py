@@ -99,11 +99,19 @@ def detail(user, org, ident, requested=None):
 
 def upload(user, org, data, filename, requested=None, customer_id=None):
     with w.transaction(user,org) as (cur,manager):
-        context(cur,user,org,manager,requested,write=True)
-    from .service import CUSTOMERS
-    customer=next((c for c in CUSTOMERS if c['id']==customer_id),None)
-    if customer_id and not customer:raise ValueError('Choose a customer in this workspace.')
-    doc = rfp_document.parse(data, filename)
+        wid,_,_=context(cur,user,org,manager,requested,write=True)
+        from .accounts import get as customer_record
+        customer=customer_record(cur,org,wid,customer_id) if customer_id else None
+        from . import jobs
+        durable=jobs.installed(cur)
+    if durable:
+        from pathlib import PurePath
+        from hashlib import sha256
+        if not data or len(data)>rfp_document.MAX_BYTES or PurePath(filename).suffix.lower() not in ('.pdf','.docx'):
+            raise ValueError('Choose a PDF or DOCX up to 12 MB.')
+        doc={'filename':PurePath(filename).name[:200],'sha256':sha256(data).hexdigest(),'page_count':None,
+             'units':[],'chunks':[],'issues':[{'location':'Document','message':'Extraction pending'}],'parse_pending':True}
+    else:doc = rfp_document.parse(data, filename)
     if customer:doc.update(context_customer_id=customer['id'],context_customer_name=customer['name'])
     from hashlib import sha256
     upload_key=sha256((doc['sha256']+'|'+customer_id).encode()).hexdigest() if customer_id else doc['sha256']
@@ -118,6 +126,8 @@ def upload(user, org, data, filename, requested=None, customer_id=None):
             cur.execute('SELECT id FROM ntt_rfps WHERE org_id=%s AND workspace_id=%s AND document_hash=%s',(org,wid,upload_key))
             ident=str(cur.fetchone()[0])
         row = load(cur,org,wid,ident)
+        if durable and row['document'].get('parse_pending'):
+            jobs.enqueue(cur,org,wid,user,role,'rfp_parse',str(ident),{'rfp_id':str(ident)})
     return present(row)
 
 
@@ -132,6 +142,14 @@ def step(user, org, ident, payload, *, extractor=None, background=False):
         row = load(cur,org,wid,ident,lock=True)
         if row['status']=='complete':
             return present(row)
+        from . import jobs
+        if row['document'].get('parse_pending'):
+            return {**present(row),'status':'analysing' if not row['error'] else 'failed'}
+        if background and jobs.installed(cur):
+            cur.execute("SELECT id FROM ntt_jobs WHERE org_id=%s AND workspace_id=%s AND kind='rfp_analysis' AND payload->>'rfp_id'=%s AND status IN ('queued','running','retry') ORDER BY created_at DESC LIMIT 1",(org,wid,str(ident)))
+            active=cur.fetchone()
+            job_id=str(active[0]) if active else jobs.enqueue(cur,org,wid,user,role,'rfp_analysis',str(ident)+':'+str(row['revision']),{'rfp_id':str(ident)})
+            return {**present(row),'job_id':job_id,'status':'analysing'}
         if row['lease_until'] and row['lease_until'] > datetime.now(timezone.utc):
             if background:return present(row)
             raise w.Conflict('This RFP is already being analysed. Refresh its progress shortly.')
@@ -288,6 +306,9 @@ def handover(user, org, ident, payload, *, apply=False):
             return {'solution':solution,'pricing':price(solution),'checks':checks(solution),
                     'next':'Import inventory' if solution['rfp']['project_type']=='migration' else 'Confirm scope & sizing'}
         deal_id=str(uuid.uuid4());customer_id=row['document'].get('context_customer_id') or 'rfp:'+ident
+        if row['document'].get('context_customer_id'):
+            from .accounts import get as customer_record
+            solution['customer_profile']=customer_record(cur,org,wid,customer_id)
         cur.execute('INSERT INTO ntt_deals(id,org_id,workspace_id,customer_id,solution,created_by) VALUES(%s,%s,%s,%s,%s,%s)',
                     (deal_id,org,wid,customer_id,versions.canonical(solution),user))
         service.event(cur,org,wid,deal_id,1,user,role,'created',{'message':'Solution created from RFP assessment','rfp_id':ident,'rfp_revision':row['revision'],'source_sha256':row['document']['sha256'],'solution':solution})

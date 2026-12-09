@@ -106,8 +106,14 @@ def binding(book, draft, cases):
     return {'draft_hash': digest({k: draft[k] for k in ('id', 'revision', 'base_version', 'operation', 'rule_id', 'rule', 'reason')}), 'base_version': book['version'], 'base_hash': digest(book['rules']), 'evaluator_version': rules.EVALUATOR_VERSION, 'evaluated_on': date.today().isoformat(), 'cases': [{'kind': c['kind'], 'id': c['id'], 'revision': c['revision'], 'input_hash': digest(c['solution'])} for c in cases]}
 
 
-def trial(book, draft, cases):
+def trial(book, draft, cases, expectations=None):
     after_rules = candidate(book, draft)
+    expectations = expectations or {}
+    allowed = {'satisfied', 'violated', 'unknown', 'not_applicable'}
+    keys = {c['kind'] + ':' + c['id'] for c in cases}
+    if not isinstance(expectations, dict) or set(expectations) - keys or any(v not in allowed for v in expectations.values()):
+        raise ValueError('Choose an expected outcome for each selected test case.')
+    assertions = []
     result = []
     def summary(rows):
         return {status: sum(r.get('gate_status', r['status']) == status for r in rows) for status in ('satisfied', 'violated', 'unknown', 'not_applicable')}
@@ -117,10 +123,24 @@ def trial(book, draft, cases):
     for case in cases:
         before = rules.evaluate(case['solution'], book['rules']); after = rules.evaluate(case['solution'], after_rules)
         old = {r['id']: r for r in before}; new = {r['id']: r for r in after}
+        key = case['kind'] + ':' + case['id']
+        actual = new.get(draft['rule_id'], {}).get('status', 'not_applicable')
+        if key in expectations:
+            assertions.append({'case_id': key, 'expected': expectations[key], 'actual': actual, 'passed': expectations[key] == actual})
         changes = [{'rule_id': ident, 'before': shape(old.get(ident)), 'after': shape(new.get(ident))} for ident in sorted(old.keys() | new.keys()) if shape(old.get(ident)) != shape(new.get(ident))]
         result.append({k: case[k] for k in ('kind', 'id', 'name', 'revision')} | {'before': summary(before), 'after': summary(after), 'changes': changes})
     bound = binding(book, draft, cases)
-    return {'binding': bound, 'binding_hash': digest(bound), 'cases': result, 'changed_cases': sum(bool(c['changes']) for c in result), 'publishable': True}
+    from .production import enabled
+    distinct_outcomes = len(set(expectations.values())) >= 2
+    retirement = draft['operation'] == 'retire' and set(expectations.values()) == {'not_applicable'}
+    covered = len(assertions) == len(cases) and len(cases) >= 2 and (distinct_outcomes or retirement)
+    passed = all(a['passed'] for a in assertions)
+    return {'binding': bound, 'binding_hash': digest(bound), 'cases': result,
+            'expectations': expectations, 'assertions': assertions, 'assertion_coverage': covered,
+            'changed_cases': sum(bool(c['changes']) for c in result),
+            'publishable': passed and (covered or not enabled()),
+            **({'publication_issue': 'Expected outcomes must pass for at least two scenarios covering different outcomes.'}
+               if not passed or enabled() and not covered else {})}
 
 
 def listing(user, org, requested_role=None):
@@ -170,7 +190,7 @@ def mutate(user, org, payload):
         if draft['base_version'] != book['version']: raise w.Conflict('The published policy changed. Save this draft against the current version and test it again.')
         if action == 'draft_test':
             cases = _cases(cur, org, wid, payload.get('deal_ids', []), payload.get('fixture_ids', []))
-            report = trial(book, draft, cases); ident = str(uuid4())
+            report = trial(book, draft, cases, payload.get('expectations')); ident = str(uuid4())
             from .rule_impact import preview
             report['affected_deals']=preview(cur,org,wid,book['rules'],candidate(book,draft))
             try: publication_checks(draft)
@@ -182,12 +202,17 @@ def mutate(user, org, payload):
         row = cur.fetchone()
         if not row: raise w.Conflict('Test this draft before publishing it.')
         report = row[0]; cases = _cases(cur, org, wid, [c['id'] for c in report['binding']['cases'] if c['kind'] == 'deal'], [c['id'] for c in report['binding']['cases'] if c['kind'] == 'fixture'])
-        fresh = trial(book, draft, cases)
-        if not report.get('publishable') or report['binding_hash'] != fresh['binding_hash'] or report['cases'] != fresh['cases']: raise w.Conflict('The tested policy, evaluator or opportunity inputs changed. Run the draft test again.')
+        fresh = trial(book, draft, cases, report.get('expectations'))
+        if not fresh.get('publishable') or not report.get('publishable') or report['binding_hash'] != fresh['binding_hash'] or report['cases'] != fresh['cases']: raise w.Conflict('The tested policy, evaluator or opportunity inputs changed. Run the draft test again.')
         from .rule_impact import preview
         impact=preview(cur,org,wid,book['rules'],candidate(book,draft))
         if report.get('affected_deals')!=impact:
             raise w.Conflict('Affected opportunities changed. Test the draft again to review the current impact.')
+        from .production import enabled
+        if enabled():
+            cur.execute('SELECT 1 FROM ntt_rule_drafts WHERE org_id=%s AND workspace_id=%s AND id=%s AND created_by=%s LIMIT 1', (org, wid, draft['id'], user))
+            if cur.fetchone():
+                raise w.Forbidden('A different authorised policy owner must publish this rule.')
         published = rule_store.publish(cur, org, wid, user, role, candidate(book, draft), f"Rule {draft['rule_id']} {'retired' if draft['operation'] == 'retire' else 'published'} from tested draft {draft['id']}.")
         draft.update(revision=draft['revision'] + 1, status='published', published_version=published['version'])
         return {'draft': _append(cur, org, wid, user, draft), 'rulebook': published, 'report_id': identifier(payload['report_id'])}

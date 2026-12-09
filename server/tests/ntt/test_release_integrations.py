@@ -61,8 +61,7 @@ def test_release_recalculates_and_binds_current_rules_prices_approvals(monkeypat
     with pytest.raises(w.Conflict, match='stale'):
         release.prepare(deal, book)
     deal['solution']['term'] = 12
-    with pytest.raises(w.Conflict, match='stale'):
-        release.prepare(deal, {**book, 'version': 2})
+    assert release.prepare(deal, {**book, 'version': 2})['binding']['rulebook_version'] == 2
     deal['approvals'].pop('product')
     with pytest.raises(w.Conflict, match='Product'):
         release.prepare(deal, book)

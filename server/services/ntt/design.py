@@ -2,7 +2,7 @@
 from copy import deepcopy
 from .targets import target, forbidden_product
 
-SERVER_FIELDS=('context_sources','architecture_pattern','rfp','management','workloads','intake','cloud_snapshot','assumptions','migration','guest_clusters')
+SERVER_FIELDS=('customer_profile','context_sources','architecture_pattern','rfp','management','workloads','intake','cloud_snapshot','assumptions','migration','guest_clusters')
 
 
 def compile_solution(solution, **options):
@@ -83,7 +83,7 @@ def apply_intake(solution,preview):
         s['nodes'].append(dict(id='intake-'+str(index+1),sku=item['id'] if item else 'custom',label=workload['name'][:120],quantity=1,zone='Primary',placement='dedicated' if s['mode']=='dedicated' else 'shared',architecture_role='app',platform=s['platform'],position={'x':0,'y':0},note=note[:1000]))
     s['facts']['vm_count']=len(s['workloads'])
     _plan_inventory_storage(s)
-    s['answers']['workload']=f"{len(s['workloads'])} generic workloads imported from RVTools. Review missing fields, sizing and target mappings."
+    s['answers']['workload']=f"{len(s['workloads'])} generic workloads imported from {preview.get('source','RVTools')}. Review missing fields, sizing and target mappings."
     s['evidence']={}
     return compile_solution(wire(apply_defaults(s)))
 
@@ -107,7 +107,7 @@ def _plan_inventory_storage(solution):
         'basis':'Allocated virtual disks, including powered-off workloads; not measured usage. Confirm exclusions, growth, performance, protection and catalog unit conversion.',
     }
     if quantity>retained:
-        note=f"RVTools allocated disks: {gib:g} GiB ({tb:.3f} decimal TB). Rounded up to whole TB planning units; confirm scope and performance. This is allocated capacity, not measured usage."
+        note=f"{solution.get('intake',{}).get('source','Inventory')} allocated disks: {gib:g} GiB ({tb:.3f} decimal TB). Rounded up to whole TB planning units; confirm scope and performance. This is allocated capacity, not measured usage."
         if existing:
             existing[0]['quantity']+=quantity-retained
             existing[0]['note']=note

@@ -7,6 +7,14 @@ import pytest
 
 from services.ntt import domain, dpc, service
 
+@pytest.fixture(autouse=True)
+def scoped_test_workspace(monkeypatch):
+    from types import SimpleNamespace
+    from services.platform import scoped_access
+    monkeypatch.setattr(scoped_access,'context',lambda *args:SimpleNamespace(application='ntt'))
+    from services.ntt import accounts
+    monkeypatch.setattr(accounts,'list_accounts',lambda *args:service.CUSTOMERS)
+
 
 def summary_row():
     solution=dpc.activate(domain.new_solution('Compact opportunity','dedicated','24 VMs, backup, no DR'))

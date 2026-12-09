@@ -13,20 +13,30 @@ from .domain import ROLES, REQUIREMENTS, validate, price, checks, new_solution, 
 WORKSPACE_KEY='ntt-solutions'
 
 def workspace(cur,user,org,manager,*,lock=True):
-    cur.execute('SELECT id FROM platform_workspaces WHERE org_id=%s AND key=%s'+(' FOR UPDATE' if lock else ''),(org,WORKSPACE_KEY))
+    cur.execute('SELECT id FROM platform_workspaces WHERE org_id=%s AND key=%s'+(' FOR SHARE' if lock=='shared' else ' FOR UPDATE' if lock else ''),(org,WORKSPACE_KEY))
     row=cur.fetchone()
     if not row:raise w.NotFound('The solution workspace has not been created.')
     wid=str(row[0]);w.get(cur,org,wid,user,manager)
     from services.platform import scoped_access
     if scoped_access.context(cur,user,org,wid).application!='ntt':
         raise w.NotFound('This workspace does not belong to NTT Solution Studio.')
+    from .production import enabled
+    if enabled():
+        cur.execute("SELECT to_regclass('ntt_domain_migrations')")
+        if not cur.fetchone()[0]:raise w.Conflict('Install the domain revision migration before enabling production access.')
+        cur.execute('SELECT version FROM ntt_domain_migrations WHERE version=3')
+        if not cur.fetchone():raise w.Conflict('Complete and reconcile the domain revision migration before enabling production access.')
     return wid
 
 def access(cur,user,org,wid,requested=None):
+    from .worker_access import is_worker
+    if is_worker(user):raise w.Forbidden('Automation identities cannot use human business roles.')
     cur.execute('SELECT role FROM ntt_members WHERE org_id=%s AND workspace_id=%s AND user_id=%s',(org,wid,user))
     row=cur.fetchone()
     if not row:raise w.Forbidden('You have not been assigned a solution workspace role.')
     assigned=row[0]
+    from .production import assert_identity
+    assert_identity(assigned)
     from .identity import enforce_request
     enforce_request(user,org,assigned)
     role=requested or ('sales' if assigned=='demo-admin' else assigned)
@@ -42,6 +52,15 @@ def customer_scope(cur,user,org,wid,role,admin):
     return row[0]
 
 def event(cur,org,wid,deal,rev,user,role,action,detail):
+    if action in ('rules_changed','revised') and not detail.get('solution'):
+        from .domain_records import installed,commercial
+        if installed(cur):
+            cur.execute('SELECT solution FROM ntt_deals WHERE org_id=%s AND workspace_id=%s AND id=%s AND revision=%s',(org,wid,deal,rev))
+            row=cur.fetchone()
+            if row:commercial(cur,org,wid,deal,rev,row[0])
+    if detail.get('solution'):
+        from .domain_records import commercial
+        commercial(cur,org,wid,deal,rev,detail['solution'])
     cur.execute('INSERT INTO ntt_events(id,org_id,workspace_id,deal_id,revision,actor,role,action,detail) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s)',(str(uuid.uuid4()),org,wid,deal,rev,user,role,action,versions.canonical(detail)))
 
 def load(cur,org,wid,ident,*,lock=True):
@@ -51,12 +70,18 @@ def load(cur,org,wid,ident,*,lock=True):
     return {'id':str(row[0]),'customer_id':row[1],'solution':row[2],'revision':row[3],'status':row[4],'approvals':row[5],'created_by':row[6],'updated_at':row[7].isoformat()}
 
 def customer_for(customer_id,solution):
+    profile=solution.get('customer_profile')
+    if isinstance(profile,dict) and profile.get('id')==customer_id:return deepcopy(profile)
     if customer_id.startswith('rfp:'):
         return {'id':customer_id,'name':solution.get('rfp',{}).get('customer','RFP customer'),'industry':'RFP opportunity','discount':0,'brief':'','owner':'Sales'}
     return next(c for c in CUSTOMERS if c['id']==customer_id)
 
 def public(deal,role,book=None):
-    result=deepcopy(deal);result['pricing']=price(deal['solution']);result['checks']=checks(deal['solution'])
+    from . import launch_scope,production
+    selected={x['id'] for x in launch_scope.configured()['capabilities']}
+    result=deepcopy(deal)
+    result['capabilities']={k:not production.enabled() or k in selected for k in launch_scope.CAPABILITIES}
+    result['pricing']=price(deal['solution']);result['checks']=checks(deal['solution'])
     from .migration_journey import context as migration_context
     journey=migration_context(deal['solution'])
     if journey:
@@ -80,6 +105,8 @@ def public(deal,role,book=None):
         cost=sum(Decimal(cloud_items.get(n['sku'],{}).get('public_cost_monthly','0'))*n['quantity'] for n in deal['solution']['nodes'])
         result['cloud_estimate']={'currency':'USD','monthly':str(cost),'hours':config['monthly_hours_assumption'],'snapshot':config['id'],'complete':False}
     result['rule_results']=evaluate(deal['solution'],book['rules'])
+    from .validation import report as validation_report
+    result['validation']=validation_report(deal['solution'],book,result['checks'],result['rule_results'],result['pricing'])
     result['design_state']='indicative_estimate' if blockers(result['rule_results']) or any(c['level']=='blocking' for c in result['checks']) else ('reviews_complete' if deal['status']=='approved' else 'proposal_review' if any(r.get('disposition') for r in result['rule_results']) else 'requirements_confirmed')
     from .review_tasks import packet
     result['review_work']=packet(deal['solution'],result['checks'],result['rule_results'],deal['approvals'],book['version'],role)
@@ -95,7 +122,9 @@ def public(deal,role,book=None):
         result['review_plan']=prepare(deal['solution'],book,calculated_checks=result['checks'],calculated_rules=result['rule_results'],calculated_pricing=result['pricing'])
     if role=='customer':
         result.pop('review_work',None)
-        result['rule_results']=[r for r in result['rule_results'] if r['kind']!='discount']
+        result.pop('validation',None)
+        from .review_tasks import owner
+        result['rule_results']=[r for r in result['rule_results'] if owner(r)!='finance']
         result['approvals']={}
         result['pending']=[]
         for line in result['pricing']['lines']:
@@ -116,9 +145,10 @@ def bootstrap(user,org):
         from services.platform.access_permissions import application_domain
         scope=application_domain(org,'ntt')
         cur.execute("INSERT INTO casbin_rule(ptype,v0,v1,v2) SELECT 'g',%s,'fabric_solution_manager',%s WHERE NOT EXISTS (SELECT 1 FROM casbin_rule WHERE ptype='g' AND v0=%s AND v1='fabric_solution_manager' AND v2=%s)",(user,scope,user,scope))
-        cur.execute('INSERT INTO ntt_members(org_id,workspace_id,user_id,role) VALUES(%s,%s,%s,%s)',(org,wid,user,'demo-admin'))
+        from .production import enabled as production_enabled
+        cur.execute('INSERT INTO ntt_members(org_id,workspace_id,user_id,role) VALUES(%s,%s,%s,%s)',(org,wid,user,'architect' if production_enabled() else 'demo-admin'))
         w.event(cur,org,wid,0,user,'created',{'application':'ntt','name':'NTT DATA · Solution Studio'})
-        for customer,mode,name in [(CUSTOMERS[0],'shared','Business applications & recovery'),(CUSTOMERS[1],'dedicated','Private AI & dedicated infrastructure')]:
+        for customer,mode,name in ([] if production_enabled() else [(CUSTOMERS[0],'shared','Business applications & recovery'),(CUSTOMERS[1],'dedicated','Private AI & dedicated infrastructure')]):
             ident=str(uuid.uuid4());solution=new_solution(name,mode,customer['brief'],customer['discount'])
             cur.execute('INSERT INTO ntt_deals(id,org_id,workspace_id,customer_id,solution,created_by) VALUES(%s,%s,%s,%s,%s,%s)',(ident,org,wid,customer['id'],versions.canonical(solution),user))
             event(cur,org,wid,ident,1,user,'sales','created',{'message':'Opportunity created','solution':solution})
@@ -149,7 +179,7 @@ def snapshot(user,org,requested=None):
         # A single read avoids N+1 row locks and excludes large intake, migration,
         # graph-edge and evidence payloads before PostgreSQL sends the result.
         cur.execute('''SELECT id,customer_id,jsonb_build_object(
-            'name',solution->'name','mode',solution->'mode','region',solution->'region',
+            'name',solution->'name','mode',solution->'mode','region',solution->'region','customer_profile',solution->'customer_profile',
             'pricebook',solution->'pricebook','term',solution->'term','discount',solution->'discount',
             'rfp',jsonb_build_object('customer',solution->'rfp'->'customer'),'nodes',solution->'nodes','management',COALESCE(solution->'management','{}'::jsonb)),
             revision,status,approvals,updated_at FROM ntt_deals
@@ -159,8 +189,10 @@ def snapshot(user,org,requested=None):
         book=rule_store.current(cur,org,wid)
         from . import tracking
         tracking_data=tracking.read_data(cur,org,wid,[str(row[0]) for row in rows])
-        result={'active_pricebook':PRICEBOOK,'source_catalog':{'runtime_rules':sum(executable_rule(r) for r in book['rules']),'rules':len(BASELINE['rules']),'skus':len(BASELINE['sku_catalog_template']),'parameters':len(BASELINE['parameters'])},'solution_templates':blueprints.catalog(),'workspace_id':wid,'role':role,'administrator':admin,'catalog':catalog(role!='customer'),'customers':CUSTOMERS,'questions':[{'key':r[0],'label':r[1],'question':r[2]} for r in REQUIREMENTS],'rulebook':book if role!='customer' else None,'builder':{'sku_catalog_template':list(TEMPLATES.values()),'parameters':BASELINE['parameters']},'fact_fields':FACTS,'fact_schema':FACT_SCHEMA}
-        if account:result['customers']=[c for c in CUSTOMERS if c['id']==account]
+        from .accounts import list_accounts
+        customers=list_accounts(cur,org,wid)
+        result={'active_pricebook':PRICEBOOK,'source_catalog':{'runtime_rules':sum(executable_rule(r) for r in book['rules']),'rules':len(BASELINE['rules']),'skus':len(BASELINE['sku_catalog_template']),'parameters':len(BASELINE['parameters'])},'solution_templates':blueprints.catalog(),'workspace_id':wid,'role':role,'administrator':admin,'catalog':catalog(role!='customer'),'customers':customers,'questions':[{'key':r[0],'label':r[1],'question':r[2]} for r in REQUIREMENTS],'rulebook':book if role!='customer' else None,'builder':{'sku_catalog_template':list(TEMPLATES.values()),'parameters':BASELINE['parameters']},'fact_fields':FACTS,'fact_schema':FACT_SCHEMA}
+        if account:result['customers']=[c for c in customers if c['id']==account]
     # Pricing is pure; release the read transaction before assembling list rows.
     result['deals']=[]
     for row in rows:
@@ -249,13 +281,15 @@ def create(user,org,payload):
         wid=workspace(cur,user,org,manager);role,admin=access(cur,user,org,wid,payload.get('role'))
         if role not in ('sales','architect'):raise w.Forbidden('Sales or architect access is required.')
         if payload.get('source','new') not in ('new','cmdb'):raise ValueError('Choose a new environment or current CMDB inventory. RFP scenarios cannot create a deal.')
-        customer=next((c for c in CUSTOMERS if c['id']==payload.get('customer_id')),None)
-        if not customer:raise ValueError('Choose a customer.')
+        from .accounts import get as customer_record
+        customer=customer_record(cur,org,wid,payload.get('customer_id'))
         ident=w.identity(payload.get('request_id'));solution=new_solution(payload.get('name'),payload.get('mode'),payload.get('brief',''),customer['discount'])
         if payload.get('template_id'):
             solution=blueprints.build(payload['template_id'],payload.get('template_version'),customer['id'],payload.get('name'),payload.get('parameters'))
             solution['discount']=customer['discount']
         elif payload.get('source')=='cmdb':
+            from .production import enabled
+            if enabled():raise w.Conflict('Import a verified CMDB snapshot before creating a production change opportunity.')
             from .cmdb import import_solution
             solution=import_solution(customer['id'],payload.get('name'),payload.get('brief',''))
         from .design import compile_solution
@@ -273,6 +307,7 @@ def create(user,org,payload):
         if solution['mode']=='dedicated' and solution.get('platform')=='openshift_virtualization':
             solution.setdefault('management',{})['profile']='ntt_dpc'
         solution=compile_solution(solution)
+        solution['customer_profile']=deepcopy(customer)
         cur.execute('SELECT id FROM ntt_deals WHERE id=%s AND org_id=%s AND workspace_id=%s',(ident,org,wid))
         if cur.fetchone():
             existing=load(cur,org,wid,ident)
@@ -284,7 +319,7 @@ def create(user,org,payload):
 
 def mutate(user,org,ident,payload):
     with w.transaction(user,org) as (cur,manager):
-        wid=workspace(cur,user,org,manager);role,admin=access(cur,user,org,wid,payload.get('role'))
+        wid=workspace(cur,user,org,manager,lock='shared');role,admin=access(cur,user,org,wid,payload.get('role'))
         deal=load(cur,org,wid,ident)
         if type(payload.get('revision')) is not int or payload['revision']!=deal['revision']:raise w.Conflict('This opportunity changed. Reload it before making a decision.')
         action=payload.get('action');solution=deal['solution'];approvals=deal['approvals'];status=deal['status'];rev=deal['revision']+1
@@ -376,6 +411,12 @@ def mutate(user,org,ident,payload):
                     record=cur.fetchone()
                     if not record or record[0]!=deal['revision']:raise w.Conflict('Inventory preview is stale. Upload against the current revision.')
                     solution=apply_intake(solution,record[1])
+                    if record[1].get('source')=='ServiceNow':
+                        baseline=deepcopy(solution);baseline.pop('baseline',None)
+                        baseline['nodes']=[n for n in baseline['nodes'] if n['id'].startswith('intake-') or n['id']=='inventory-storage']
+                        known={n['id'] for n in baseline['nodes']};baseline['edges']=[e for e in baseline['edges'] if e['source'] in known and e['target'] in known]
+                        solution['baseline']={'source':'ServiceNow','mode':'connector_snapshot','snapshot_id':record[1]['snapshot_id'],
+                            'hash':record[1]['source_sha256'],'customer_id':deal['customer_id'],'solution':baseline,'cost_basis':'Current catalog estimate, not observed billing'}
                 elif action=='add_template':
                     from .builder import add_template
                     solution=add_template(solution,payload.get('template_sku'))
@@ -423,7 +464,7 @@ def mutate(user,org,ident,payload):
                         if solution.get('recovery_plan')!=deal['solution'].get('recovery_plan'):solution=wire(solution)
                         solution=validate(solution)
                     solution['pricebook']=deal['solution'].get('pricebook','INR-2026-10-01')
-                if solution.get('baseline')!=deal['solution'].get('baseline'):raise ValueError('The imported baseline is immutable. Create a new change opportunity to refresh inventory.')
+                if solution.get('baseline')!=deal['solution'].get('baseline') and not (action=='intake_apply' and not deal['solution'].get('baseline') and record[1].get('source')=='ServiceNow'):raise ValueError('The imported baseline is immutable. Create a new change opportunity to refresh inventory.')
                 solution['evidence']=deepcopy(deal['solution'].get('evidence',{}))
                 if action!='migration_apply' and solution.get('migration'):solution['migration'].pop('assessment',None)
                 if solution.get('management') and action not in ('intake_apply','architecture','migration_apply'):
@@ -516,8 +557,12 @@ def mutate(user,org,ident,payload):
             approvals=assign_defaults(cur,org,wid,ident,rev,approvals,user,role)
         cur.execute('UPDATE ntt_deals SET solution=%s,revision=%s,status=%s,approvals=%s,updated_at=clock_timestamp() WHERE org_id=%s AND workspace_id=%s AND id=%s',(versions.canonical(solution),rev,status,versions.canonical(approvals),org,wid,ident))
         event(cur,org,wid,ident,rev,user,role,action,{'message':message,'note':note,'solution':solution,'approvals':approvals,'pricebook':price(solution)['pricebook'],'rule_version':book['version'],'lifecycle_state':status})
+        from . import jobs
+        review_job=jobs.enqueue(cur,org,wid,user,role,'review_dispatch',ident+':'+str(rev),{'deal_id':ident,'revision':rev}) if action=='submit' else None
         result=public_with_tracking(cur,org,wid,load(cur,org,wid,ident),role,rule_store.current(cur,org,wid),user,admin)
-    if action=='submit':
+    if action=='submit' and review_job:
+        result['workflow']='dispatch_pending'
+    elif action=='submit':
         try:
             from .workflow import dispatch
             dispatch(user,org,ident,rev)
