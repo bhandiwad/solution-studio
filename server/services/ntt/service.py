@@ -513,6 +513,26 @@ def mutate(user,org,ident,payload):
             approvals={g:{'status':'pending','requested_by':user,'at':datetime.now(timezone.utc).isoformat(),'solution_revision':rev} for g in gates}
             status='in_review';message='Solution submitted for '+', '.join(gates)+' review.'
             if payload.get('review_token') and plan['assumptions']:message+=' Confirmed planning assumptions: '+' '.join(plan['assumptions'])
+        elif action=='request_price_exception':
+            if role!='finance' or status!='in_review' or approvals.get('finance',{}).get('status')!='pending':
+                raise w.Forbidden('The assigned Finance reviewer must escalate pricing during review.')
+            from .tracking import decision_owner
+            decision_owner(cur,org,wid,approvals,user,role,admin)
+            if len(note)<15:raise ValueError('Explain the requested price acceptance and commercial justification.')
+            pricing=price(solution)
+            if not pricing['complete']:raise w.Conflict('Map and price every component before requesting price acceptance.')
+            if not solution['discount'] and not any(line['below_floor'] for line in pricing['lines']):
+                raise ValueError('There is no discount or below-floor price to escalate.')
+            from .review_tasks import design_hash
+            approvals=deepcopy(approvals)
+            prior=approvals.get('business_head',{})
+            approvals['business_head']={'status':'pending','requested_by':user,'at':datetime.now(timezone.utc).isoformat(),
+                'solution_revision':next(iter(approvals.values())).get('solution_revision',rev),
+                'design_hash':design_hash(solution),'rule_version':book['version'],'items':prior.get('items',[]),
+                'justification':note,'price_acceptance':{'discount':solution['discount'],'pricing_hash':signature(pricing),
+                    'monthly':pricing['monthly'],'setup':pricing['setup'],'contract':pricing['contract'],
+                    'currency':pricing['currency'],'below_floor_nodes':[line['node'] for line in pricing['lines'] if line['below_floor']]}}
+            message='Price acceptance requested from Business Head. Finance review remains required.'
         elif action=='request_exception':
             from .review_tasks import tasks,design_hash
             if role not in ('sales','architect','product','delivery','finance') or status!='in_review':raise w.Forbidden('Submit this revision for review before requesting a Business Head exception.')
@@ -522,7 +542,7 @@ def mutate(user,org,ident,payload):
             available={t['id']:t for t in tasks(solution,checks(solution),evaluate(solution,book['rules']),approvals,book['version']) if t['waivable'] and t['status']=='open'}
             if set(selected)-available.keys():raise ValueError('Only current eligible evidence or requirement findings can be escalated. Pricing, catalog and calculated integrity checks cannot be bypassed.')
             approvals=deepcopy(approvals)
-            approvals['business_head']={'status':'pending','requested_by':user,'at':datetime.now(timezone.utc).isoformat(),'solution_revision':next(iter(approvals.values())).get('solution_revision',rev),'design_hash':design_hash(solution),'rule_version':book['version'],'items':[available[k] for k in selected],'justification':note}
+            approvals['business_head']={**({'price_acceptance':approvals['business_head']['price_acceptance']} if approvals.get('business_head',{}).get('price_acceptance') else {}),'status':'pending','requested_by':user,'at':datetime.now(timezone.utc).isoformat(),'solution_revision':next(iter(approvals.values())).get('solution_revision',rev),'design_hash':design_hash(solution),'rule_version':book['version'],'items':[available[k] for k in selected],'justification':note}
             message='Selected findings sent to Business Head for explicit risk acceptance.'
         elif action in ('approve','approve_exception','return'):
             if status!='in_review' or role not in approvals or approvals[role]['status']!='pending':raise w.Forbidden('No pending review is assigned to this role.')
@@ -534,7 +554,10 @@ def mutate(user,org,ident,payload):
             work=tasks(solution,checks(solution),evaluate(solution,book['rules']),approvals,book['version'])
             if action=='approve_exception':
                 if role!='business_head':raise w.Forbidden('Only the assigned Business Head can accept risk exceptions.')
-                decision=approvals[role];current={t['id']:t['fingerprint'] for t in work if t['waivable']}
+                decision=approvals[role]
+                if decision.get('price_acceptance') and decision['price_acceptance'].get('pricing_hash')!=signature(price(solution)):
+                    raise w.Conflict('The requested prices changed. Finance must request fresh price acceptance.')
+                current={t['id']:t['fingerprint'] for t in work if t['waivable']}
                 if len(note)<15:raise ValueError('Record acceptance conditions, mitigation and the follow-up owner.')
                 if decision.get('design_hash')!=design_hash(solution) or decision.get('rule_version')!=book['version'] or any(current.get(t['id'])!=t['fingerprint'] for t in decision.get('items',[])):raise w.Conflict('The exception scope changed. Request fresh Business Head approval.')
             elif action=='approve':
@@ -550,9 +573,9 @@ def mutate(user,org,ident,payload):
                 remaining=[t for t in tasks(solution,checks(solution),evaluate(solution,book['rules']),approvals,book['version']) if t['blocking'] and t['status']=='open']
                 if remaining:raise w.Conflict('The quote still has unresolved mandatory findings. Complete their assigned actions before release.')
             status='changes_requested' if action=='return' else ('approved' if complete else 'in_review')
-            message=role.replace('_',' ').title()+(' accepted the recorded risk exceptions.' if action=='approve_exception' else ' approved its review.' if action=='approve' else ' requested changes.')
+            message=role.replace('_',' ').title()+(' accepted the recorded price / risk exceptions.' if action=='approve_exception' else ' approved its review.' if action=='approve' else ' requested changes.')
         else:raise ValueError('Unsupported opportunity action.')
-        if action in ('submit','request_exception'):
+        if action in ('submit','request_exception','request_price_exception'):
             from .tracking import assign_defaults
             approvals=assign_defaults(cur,org,wid,ident,rev,approvals,user,role)
         cur.execute('UPDATE ntt_deals SET solution=%s,revision=%s,status=%s,approvals=%s,updated_at=clock_timestamp() WHERE org_id=%s AND workspace_id=%s AND id=%s',(versions.canonical(solution),rev,status,versions.canonical(approvals),org,wid,ident))

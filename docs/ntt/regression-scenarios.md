@@ -7,6 +7,8 @@ The November review adds `test_security_review.py` for account binding, export/r
 | Path | Existing entry points | Observable outcome |
 | --- | --- | --- |
 | 10 VMs, 1 TB, backup, no DR | `test_explicit_requirements.py`, `test_planning_defaults.py`, `test_conversation_profiles.py` | Ten VMs; disclosed default size; no invented DB/DR; settled questions stop repeating. |
+| 12 RHEL 9 application VMs, DC/DR, RPO 15 and RTO 60 minutes | `test_chat_dpc_scope.py` | Explicit quantity and objectives survive compilation; full-size assumed DR; one bundled HA firewall pair per site; exclusions and repeat compilation preserved. |
+| AI Audit and advisory judge | `test_ai_audit.py` | Actual ledger receipts, role isolation, provider versus estimated usage, failures, redaction and revision-bound advisory results. |
 | 30 VMs, PostgreSQL/Kafka, Palo Alto HA, DMZ | `test_inventory_capacity.py`, `test_design_journey.py`, `test_dpc_dependencies.py` | Quantities and named products survive; dependencies/gaps have actions/owners; coherent traffic flow. |
 | Two H100, 1 TB, no HA | `test_explicit_requirements.py`, `test_conversation.py` | Explicit scope preserved; any incompatibility is specific/actionable, not generic failure or silent substitution. |
 | RVTools then continued chat | `test_intake.py`, `test_intake_metadata.py`, `test_v04_intake_flow.py` | Counts/sizes/provenance retained; vNetwork, vDatastore/vDisk and vLicense interpreted correctly; zero VMware target SKUs. |

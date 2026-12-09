@@ -51,6 +51,9 @@ def primary_services(solution):
 
 def sync_recovery(solution):
     """Materialize proposed recovery scope without inventing standby capacity or prices."""
+    from .design_contract import dr_requested
+    dpc=solution.get('management',{}).get('profile')=='ntt_dpc'
+    if dpc and dr_requested(solution):solution.setdefault('recovery_plan',{})
     if 'recovery_plan' not in solution:return solution
     plan=solution['recovery_plan'];sources={n['id']:n for n in primary_services(solution)}
     removed={n['id'] for n in solution['nodes'] if n.get('recovery_of') and (n['recovery_of'] not in sources or (role(sources[n['recovery_of']]) not in STANDARD_DR and plan.get(n['recovery_of'],{}).get('decision')=='exclude'))}
@@ -63,15 +66,22 @@ def sync_recovery(solution):
         if role(source) in STANDARD_DR:
             solution['recovery_plan'][ident]={'decision':'include','mode':'hot','note':'Standard recovery infrastructure; included automatically. Capacity and vendor entitlements require delivery validation.'}
         entry=solution['recovery_plan'].setdefault(ident,{'decision':'pending','mode':'unknown','note':''})
+        dpc_capacity=dpc and source['sku']!='custom' and role(source) in {'app','database','messaging','service_host','storage','logging','dns'}
+        if dpc_capacity and entry['decision']=='pending':
+            entry.update(decision='include',mode='warm',note='Planning assumption: full primary capacity in warm standby. Confirm or change recovery scope; delivery must validate recovery performance.')
         if entry['decision']=='exclude':continue
         existing=next((n for n in solution['nodes'] if n.get('recovery_of')==ident),None)
         if existing:
-            if role(source) in STANDARD_DR and source['sku']!='custom' and existing['sku']=='custom':
+            if (role(source) in STANDARD_DR or dpc_capacity) and source['sku']!='custom' and existing['sku']=='custom' and existing['id'].startswith('recovery-'):
                 existing.update(sku=source['sku'],quantity=source['quantity'],note='Standard recovery infrastructure: mirrors primary configuration; delivery validates failover capacity.')
             existing['architecture_role']=role(source)
             continue
-        if role(source) in STANDARD_DR:
-            recovery=deepcopy(source);recovery.update(id='recovery-'+hashlib.sha256(ident.encode()).hexdigest()[:16],zone='Recovery',recovery_of=ident,architecture_role=role(source),label=('DR · '+source['label'])[:120],note='Standard recovery infrastructure: mirrors primary configuration; validate failover capacity and entitlements.')
+        if role(source) in STANDARD_DR or dpc_capacity:
+            recovery=deepcopy(source);recovery.update(id='recovery-'+hashlib.sha256(ident.encode()).hexdigest()[:16],zone='Recovery',recovery_of=ident,architecture_role=role(source),label=('DR · '+source['label'])[:120],note=('Planning assumption: full primary capacity in warm standby; validate recovery performance.' if dpc_capacity else 'Standard recovery infrastructure: mirrors primary configuration; validate failover capacity and entitlements.'))
+            if dpc_capacity and source['sku']=='block':
+                import math
+                recovery['quantity']=math.ceil(source['quantity']*1.15)
+                recovery['note']='Planning assumption: primary block capacity plus 15% replication journal reserve, rounded up to TB. No concurrent test clone.'
             solution['nodes'].append(recovery)
             continue
         # Reuse an explicitly provisioned same-service recovery node when unambiguous.
@@ -157,11 +167,11 @@ def wire(solution,replace=False):
             labels={'database':'Database replication','messaging':'Messaging replication','storage':'Volume replication','app':'Images / configuration','logging':'Protected audit-log copy'}
             connect(source,target,labels.get(role(source),'Configuration sync'),'replication')
     for source in primary.values():
-        if source['id'] in platform:continue
+        if platform.get(source['id'],{}).get('generated'):continue
         if role(source) in ('database','messaging','service_host','storage') or role(source)=='app' and solution.get('answers',{}).get('backup_scope'):
             for target in application_nodes:
                 if target['zone']=='Primary' and role(target)=='backup':
-                    label='Backup protection' if target['sku']=='backup' or 'BKP-CV-LIC' in target['sku'] else 'Backup copy'
+                    label='Backup protection' if target['sku']=='backup' or 'BKP-CV-LIC' in target['sku'] or platform.get(target['id'],{}).get('role') in ('backup','backup_allocation') else 'Backup copy'
                     connect(source,target,label,'backup')
     for protection in application_nodes:
         if role(protection)=='backup':

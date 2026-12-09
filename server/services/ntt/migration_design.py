@@ -154,6 +154,13 @@ def prepare(solution, options, *, actor, role, confirmed_at):
             preview[key] = deepcopy(source[key])
     candidate = apply_intake(candidate, preview)
     # Rebuild the target workload layer; a source cluster is a placement label only.
+    # Intake may compile assumed DR capacity. Replace it with the selected migration
+    # scope before creating recovery identities, rather than appending duplicates.
+    recovery_nodes = {n['id'] for n in candidate['nodes'] if n['zone'] == 'Recovery'}
+    candidate['nodes'] = [n for n in candidate['nodes'] if n['id'] not in recovery_nodes]
+    candidate['edges'] = [e for e in candidate['edges'] if e['source'] not in recovery_nodes and e['target'] not in recovery_nodes]
+    if 'workload_inputs' in candidate:
+        candidate['workload_inputs'] = {key: value for key, value in candidate['workload_inputs'].items() if key not in recovery_nodes}
     if settings['dr_scope'] != 'none':
         candidate['recovery_region'] = rfp_locations[1] if len(rfp_locations)>1 else 'Bengaluru' if candidate.get('region') != 'Bengaluru' else 'Mumbai'
         candidate['recovery_plan'] = {}
@@ -161,7 +168,7 @@ def prepare(solution, options, *, actor, role, confirmed_at):
         for index, row in enumerate(rows):
             ident = f'intake-{index + 1}'
             include = row['id'] in recovery
-            candidate['recovery_plan'][ident] = {'decision': 'include' if include else 'exclude', 'mode': 'hot' if include else 'unknown',
+            candidate['recovery_plan'][ident] = {'decision': 'include' if include else 'exclude', 'mode': ('warm' if target == 'ntt_dpc' else 'hot') if include else 'unknown',
                                                 'note': 'Confirmed migration scope. Full-size recovery capacity is a planning assumption.'}
             if include:
                 node = deepcopy(next(n for n in candidate['nodes'] if n['id'] == ident))
@@ -176,6 +183,7 @@ def prepare(solution, options, *, actor, role, confirmed_at):
                     'note': 'Recovery infrastructure and storage follow the selected workload scope.'})
         candidate['answers']['rpo'] = 'DR requested; application RPO and RTO require confirmation.'
     else:
+        candidate.pop('recovery_plan', None)
         candidate['answers']['rpo'] = 'No DR required.'
     if target == 'ntt_dpc' and settings.get('use_planning_defaults'):
         candidate['nodes'] = [n for n in candidate['nodes'] if not n['id'].startswith('migration-scope-service-')]

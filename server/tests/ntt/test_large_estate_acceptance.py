@@ -1,5 +1,6 @@
 """Synthetic 150-VM estate: DR change, independent decisions, export and local CPQ."""
 import base64
+from copy import deepcopy
 from decimal import Decimal
 from io import BytesIO
 import json
@@ -48,17 +49,52 @@ def test_large_estate_dr_change_and_stakeholder_approval(isolated_workspace, mon
     assess('all')
     assert deal['status']=='draft' and not deal['approvals']
     assert len(deal['solution']['workloads'])==150
+    assert all(v['mode']=='warm' for k,v in deal['solution']['recovery_plan'].items() if k.startswith('intake-'))
     assert len([n for n in deal['solution']['nodes'] if n.get('recovery_of','').startswith('intake-')])==150
     assert deal['pricing']['complete'] and deal['pricing']['setup']==25500*(1-deal['solution']['discount']/100)
     assert not [t for t in deal['review_work']['items'] if t['blocking'] and t['status']=='open']
     dr=deal['solution']['migration']['assessment']['licensing']['benefit']['scenarios'][0]
     assert dr['target_annual']=='144000.00' and dr['savings_percent']=='37.26'
+    # A cost scenario is persisted independently and must not reprice the quote.
+    quoted=deepcopy(deal['pricing'])
+    base=service.cost_scenario('fixture-sales',ORG,deal['id'],{'role':'sales','revision':deal['revision']})
+    changed=service.cost_scenario('fixture-sales',ORG,deal['id'],{'role':'sales','revision':deal['revision'],
+        'save':True,'inputs':{'name':'Egress sensitivity','additional':[{'id':'egress','label':'Egress','side':'target','cadence':'monthly','quantity':'1','unit_cost':'100'}]}})
+    assert service.detail('fixture-sales',ORG,deal['id'],'sales')['pricing']==quoted
+    assert Decimal(base['summary']['savings_total'])-Decimal(changed['summary']['savings_total'])==Decimal(3600)
+    # The same editable graph payload used by the canvas must reach pricing and
+    # Product's exception queue; a new request never acquires an invented price.
+    original_monthly=deal['pricing']['monthly']
+    design=deepcopy(deal['solution'])
+    design['nodes'].append({'id':'extra-registry','sku':'custom','label':'Additional managed image registry',
+        'quantity':1,'zone':'Primary','placement':'dedicated','security_zone':'management',
+        'position':{'x':100,'y':100},'note':'Product must confirm a purchasable registry service.'})
+    design['edges'].append({'id':'registry-access','source':'intake-1','target':'extra-registry','kind':'dependency','label':'Image pull','basis':'confirmed'})
+    mutate('sales','save',solution=design)
+    assert not deal['pricing']['complete']
+    assert any(t['owner']=='product' and t['blocking'] for t in deal['review_work']['items'])
+    mutate('product','map_product',node_id='extra-registry',sku='dpc-registry',quantity=1,
+           note='Approved existing managed registry offering covers this additional service request.')
+    assert deal['pricing']['complete'] and deal['status']=='draft' and not deal['approvals']
+    expected=100*(1-deal['solution']['discount']/100)
+    assert deal['pricing']['monthly']==original_monthly+expected
+    assert any(e['id']=='registry-access' for e in deal['solution']['edges'])
+    mapped=next(line for line in deal['pricing']['lines'] if line['node']=='extra-registry')
+    assert mapped['sku']=='NTT-DPC-REGISTRY' and mapped['total']==expected
     mutate('sales','discount',discount=10,note='Request ten percent discount for the enterprise migration commitment.')
     submit()
+    with pytest.raises(w.Forbidden):
+        service.mutate('fixture-sales',ORG,deal['id'],{'role':'sales','action':'request_price_exception','revision':deal['revision'],'note':'Unauthorized self escalation must fail.'})
+    mutate('finance','request_price_exception',note='Request Business Head acceptance of this strategic ten percent price concession.')
+    assert 'business_head' in deal['pending']
+    price_request=deal['approvals']['business_head']['price_acceptance']
+    assert price_request['monthly']==deal['pricing']['monthly'] and price_request['discount']==10
     with pytest.raises(w.Conflict):
         service.release_deal('fixture-sales',ORG,deal['id'],{'role':'sales','revision':deal['revision']})
     for role in ('architect','product','delivery','finance'):
         mutate(role,'approve',note='Accept revised primary and DR scope, commercial request and owned proposal conditions. Delivery validation remains due.')
+    assert deal['status']=='in_review' and deal['pending']==['business_head']
+    mutate('business_head','approve_exception',note='Accept the exact ten percent concession for this revision; Finance owns the commercial conditions.')
     assert deal['status']=='approved'
     assert all(a['actor']=='fixture-'+role for role,a in deal['approvals'].items())
     assert not deal['solution']['evidence']

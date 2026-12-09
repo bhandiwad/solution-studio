@@ -66,8 +66,8 @@ def compilation_defaults(solution):
     # HA is required, while the supporting deployment remains a separate check.
     solution.setdefault('facts',{})['ha_required']=True
     from .guest_os_policy import assess_guest_os
-    records={record.get('node_id') or f'intake-{index+1}':record
-             for index,record in enumerate(solution.get('workloads',[]))}
+    from .guest_inventory import records as guest_records
+    records=guest_records(solution)
     metadata=solution.get('management',{}).get('nodes',{})
     guests=[n for n in solution['nodes'] if (is_vm(n['sku']) or n.get('requirement_kind')=='vm_capacity')
             and metadata.get(n['id'],{}).get('role') not in ('control_plane','infra')]

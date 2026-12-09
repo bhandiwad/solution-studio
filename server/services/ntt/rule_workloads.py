@@ -51,7 +51,8 @@ def _catalog(solution):
 
 
 def _records(solution):
-    return {r.get('node_id') or f'intake-{i+1}': r for i, r in enumerate(solution.get('workloads', []))}
+    from .guest_inventory import records
+    return records(solution)
 
 
 def _guests(solution):

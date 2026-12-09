@@ -26,7 +26,7 @@ from services.ntt.design import SERVER_FIELDS
 from services.ntt.review_tasks import owner
 
 
-ROLES = ('sales', 'architect', 'product', 'delivery', 'finance', 'customer')
+ROLES = ('sales', 'architect', 'product', 'delivery', 'finance', 'business_head', 'customer')
 ORG = 'synthetic-walkthrough'
 TABLE_NAMES = ('platform_versions', 'platform_workspaces', 'platform_workspace_members',
                'platform_workspace_events', 'platform_governance_policies', 'ntt_deals', 'ntt_events', 'ntt_members',

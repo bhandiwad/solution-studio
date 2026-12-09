@@ -110,7 +110,8 @@ def guests(solution):
 
 
 def records(solution):
-    return {f'intake-{i+1}': record for i, record in enumerate(solution.get('workloads', []))}
+    from .guest_inventory import records as guest_records
+    return guest_records(solution)
 
 
 def linked(solution, left, right, *, kind=None, either=False):

@@ -587,20 +587,22 @@ def backup_scope(rule, solution, parameters):
 
 
 _field('backup_frequency_minutes', 'Backup interval minutes')
+_field('backup_rpo_minutes', 'Backup restore-point objective minutes')
 _field('database_log_backup_interval_minutes', 'Database log backup interval minutes')
 _field('database_log_backup_node_ids', 'Databases covered by log backup or replication', 'string_list')
 
 
-@_register('BKP-002', ('rpo_minutes', 'backup_frequency_minutes', 'backup_covered_node_ids'))
+@_register('BKP-002', ('rpo_minutes', 'backup_rpo_minutes', 'backup_frequency_minutes', 'backup_covered_node_ids'))
 def backup_frequency(rule, solution, parameters):
     c = Check(solution)
-    rpo, frequency = c.require(('rpo_minutes', 'backup_frequency_minutes'))
+    objective = 'backup_rpo_minutes' if 'backup_rpo_minutes' in solution.get('facts', {}) else 'rpo_minutes'
+    rpo, frequency = c.require((objective, 'backup_frequency_minutes'))
     c.cover('backup_covered_node_ids', _guests(solution))
     databases = [node for node in _guests(solution) if node.get('architecture_role') == 'database']
     if None not in (rpo, frequency):
         c.test(frequency > 0, 'Backup frequency must be positive; zero cannot meet zero RPO.')
         c.test(frequency <= rpo, 'Backup interval exceeds the recovery point objective.')
-        c.rows.append({'rpo_minutes': rpo, 'backup_interval_minutes': frequency})
+        c.rows.append({'rpo_minutes': rpo, 'objective_field': objective, 'backup_interval_minutes': frequency})
     if databases:
         interval = c.get('database_log_backup_interval_minutes')
         c.cover('database_log_backup_node_ids', databases)
@@ -609,7 +611,7 @@ def backup_frequency(rule, solution, parameters):
     complete = c.get('backup_inventory_complete')
     if complete is False:
         c.missing.append('complete_backup_application_inventory')
-    return c.finish('Backup schedules are checked against RPO for all declared workloads and databases. Unknown guest application inventory cannot pass.')
+    return c.finish('Backup schedules are checked against the backup restore-point objective when specified, otherwise the service RPO. DR replication is validated independently by DR-001. Unknown guest application inventory cannot pass.')
 
 
 _field('backup_license_metric', 'Backup catalog metric', 'text', ('front_end_tb', 'vm', 'socket', 'node', 'site'))

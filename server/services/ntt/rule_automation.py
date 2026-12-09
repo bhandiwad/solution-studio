@@ -4,7 +4,7 @@ import math
 
 from . import rule_parameters
 
-VERSION = 'ntt-rule-adapters-2026-10-16.4'
+VERSION = 'ntt-rule-adapters-2026-12-09.1'
 _REGISTRY = {}
 _CUSTOMER = {'GOV-001', 'GOV-002', 'GOV-003', 'GOV-005', 'GOV-011', 'GOV-012',
              'OCP-012', 'STO-003', 'DB-001', 'DB-002', 'MS-003', 'MS-006', 'DR-003',
@@ -132,7 +132,8 @@ def _vm_nodes(solution, zone=None):
 
 
 def _imported_records(solution):
-    return {f'intake-{index + 1}': record for index, record in enumerate(solution.get('workloads', []))}
+    from .guest_inventory import records
+    return records(solution)
 
 
 @_adapter('GOV-011')
@@ -310,7 +311,7 @@ def customer_bom_boundary(rule, solution, parameters):
 def vm_mapping(rule, solution, parameters):
     from .catalog import items_for
     catalog = items_for(solution.get('pricebook'))
-    records = {f'intake-{index + 1}': record for index, record in enumerate(solution.get('workloads', []))}
+    records = _imported_records(solution)
     missing, failures, rows = [], [], []
     guests = _vm_nodes(solution)
     for node in guests:
@@ -362,7 +363,7 @@ def worker_capacity(rule, solution, parameters):
         for worker in workers:
             entry = meta['nodes'][worker['id']]
             pools.setdefault(entry.get('pool', 'Consolidated'), []).append(worker)
-        records = {f'intake-{index + 1}': record for index, record in enumerate(solution.get('workloads', []))}
+        records = _imported_records(solution)
         isolated = meta.get('dpc_options', {}).get('consolidate_clusters') is False
         for label, members in sorted(pools.items()):
             profiles = [meta['nodes'][node['id']].get('host_profile') for node in members]
@@ -624,7 +625,7 @@ def subscription_units(rule, solution, parameters):
     if meta.get('profile') != 'ntt_dpc':
         return _out('unknown', 'This adapter validates the dedicated NTT physical and guest subscription populations.', missing=['dpc_subscription_scope'])
     rows, missing, failures, entities = [], [], [], []
-    records = {f'intake-{index + 1}': record for index, record in enumerate(solution.get('workloads', []))}
+    records = _imported_records(solution)
     catalog = items_for(solution.get('pricebook'))
     for zone in _zones(solution):
         roles = _roles(solution, zone)

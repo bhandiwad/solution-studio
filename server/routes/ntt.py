@@ -368,3 +368,31 @@ def rfp_action(user_id,ident,action):
 def rfp_source(user_id,ident,unit_id):
     from services.ntt import rfp
     return respond(lambda:rfp.source(user_id,get_org_id_from_request(),ident,unit_id,request.args.get('role')))
+
+
+@ntt_bp.get('/ai-audit')
+@require_permission('platform','read')
+def ai_audit_list(user_id):
+    from services.ntt.ai_audit import listing
+    return respond(lambda:listing(user_id,get_org_id_from_request(),request.args))
+
+
+@ntt_bp.get('/ai-audit/<ident>')
+@require_permission('platform','read')
+def ai_audit_detail(user_id,ident):
+    from services.ntt.ai_audit import detail
+    return respond(lambda:detail(user_id,get_org_id_from_request(),ident,request.args.get('role')))
+
+
+@ntt_bp.get('/ai-audit/<ident>/calls/<call_id>')
+@require_permission('platform','read')
+def ai_audit_call(user_id,ident,call_id):
+    from services.ntt.ai_audit import detail
+    return respond(lambda:detail(user_id,get_org_id_from_request(),ident,request.args.get('role'),call_id))
+
+
+@ntt_bp.post('/deals/<ident>/architecture-review')
+@require_permission('platform','read')
+def architecture_review(user_id,ident):
+    from services.ntt.architecture_judge import review
+    return respond(lambda:review(user_id,get_org_id_from_request(),ident,body()))

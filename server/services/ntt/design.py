@@ -8,7 +8,7 @@ SERVER_FIELDS=('customer_profile','context_sources','architecture_pattern','rfp'
 def compile_solution(solution, **options):
     from .management import materialize
     from .domain import validate
-    from .topology import wire
+    from .topology import wire,sync_recovery
     s=deepcopy(solution)
     if s.get('platform')=='openshift_containers':s['platform']='openshift_virtualization'
     target(s.get('platform','openshift_virtualization'))
@@ -28,12 +28,15 @@ def compile_solution(solution, **options):
                 node['sku']='custom'
     s.setdefault('facts',{}).setdefault('reduction_ratio',1)
     from .defaults import compilation_defaults
+    s=sync_recovery(s)
     s=compilation_defaults(s)
     prior=s.get('management',{})
     for key in ('infra_waiver','live_migration','rwx'):
         if key not in options and key in prior:options[key]=deepcopy(prior[key])
     from .planning_defaults import apply as planning_defaults
-    return validate(planning_defaults(materialize(wire(planning_defaults(s)),**options)))
+    result=planning_defaults(materialize(wire(planning_defaults(s)),**options))
+    result['edges']=sorted(result['edges'],key=lambda edge:edge['id'])
+    return validate(result)
 
 
 def assert_server_fields(candidate,current):

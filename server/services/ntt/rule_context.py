@@ -62,7 +62,8 @@ class Context:
         self.management = solution.get('management', {})
         self.catalog = items_for(solution.get('pricebook'))
         self.templates = {item.get('sku'): item for item in self.catalog.values() if item.get('sku')}
-        self.workloads = solution.get('workloads', [])
+        from .guest_inventory import records
+        self.workloads = list(records(solution).values())
         self.vm_nodes = [n for n in self.nodes if is_vm(n.get('sku'))]
         self.target = solution.get('platform') or self.management.get('target')
         self.source = solution.get('migration', {}).get('source_estate', {})
@@ -121,7 +122,7 @@ class Context:
                 return self.known(True, 'Matching guest OS inventory.', matches)
             unknown = [w['id'] for w in self.workloads if os_family(w.get('guest_os')) is None]
             requested = self.facts.get('vm_count', len(self.workloads))
-            if unknown or requested > len(self.workloads):
+            if unknown or requested > sum(w.get('quantity',1) for w in self.workloads):
                 return Decision(None, 'Guest OS inventory is incomplete.', tuple(unknown), ('workloads.guest_os',))
             return self.known(False, 'Complete guest OS inventory contains no ' + family + ' guests.')
         # An OS subscription alone does not prove every VM uses that OS.
@@ -160,6 +161,7 @@ class Context:
             text=' '.join([self.solution.get('brief',''),*(self.solution.get('answers',{}).get(k,'') for k in ('workload','catalog_requests'))])
             mentioned=[alias for alias,engine in ENGINE_ALIASES.items() if engine in wanted and re.search(r'\b'+re.escape(alias).replace('_',r'[ _]')+r'\b',text,re.I)]
             if mentioned:return self.known(True,'Application named in requirements: '+', '.join(mentioned),('solution',))
+            text=re.sub(r'\b(?:no|without|exclude)\s+(?:databases?|data services)\b','',text,flags=re.I)
             if not re.search(r'\b(?:databases?|data services|unknown applications)\b',text,re.I):
                 return self.known(False,'Planning scope covers listed services only; '+', '.join(sorted(wanted))+' is not requested. Add it to change scope.')
         if self.facts.get('application_inventory_complete') is True and isinstance(self.facts.get('application_engines'), list):

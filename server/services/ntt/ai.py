@@ -7,6 +7,7 @@ from functools import lru_cache
 import json
 import logging
 import os
+import time
 from pathlib import Path
 from types import SimpleNamespace
 from uuid import UUID, uuid4, uuid5, NAMESPACE_URL
@@ -78,9 +79,10 @@ SPECIALISTS = {
 
 class PlatformProvider:
     """Reuse AgentFabric model credentials, with runtime-controlled RFP delegation."""
-    def __init__(self, schemas, *, temperature=0.2, delegated=False, model_factory=None):
+    def __init__(self, schemas, *, temperature=0.2, delegated=False, model_factory=None, audit=None):
         self.schemas, self.temperature, self.delegated = schemas, temperature, delegated
         self.model_factory = model_factory
+        self.audit = audit
 
     async def generate(self, model, instructions, messages, tools, max_tokens, request_timeout):
         from pandita_harness.agent.contracts import ModelResult, Call
@@ -106,23 +108,44 @@ class PlatformProvider:
         options = {'model_kwargs':{'response_format':{'type':'json_schema','json_schema':{'name':'ntt_'+model.model_ref.replace('-','_'),'strict':True,'schema':schema}}}} if schema else {}
         import httpx
         conversation = [('system',instructions)] + [('human' if m['role']=='user' else 'assistant',m.get('content','')) for m in messages if m['role']!='tool']
-        # Each Flask task owns an event loop; never reuse an SDK client from a closed loop.
-        async with httpx.AsyncClient(timeout=request_timeout) as client:
-            configured = factory(model.model_name, provider_mode='openrouter', temperature=self.temperature, streaming=False,
-                                 max_tokens=max_tokens, request_timeout=request_timeout, max_retries=0,http_async_client=client,
-                                 **({'reasoning_effort':'none'} if 'gpt-5' in model.model_name else {}), **options)
-            try:
+        started=time.monotonic()
+        if self.audit:
+            self.audit('request',{'agent':model.model_ref,'model':model.model_name,'provider':'openrouter',
+                'temperature':self.temperature,'max_output_tokens':max_tokens,'timeout_seconds':request_timeout,
+                'messages':[{'role':r,'content':c} for r,c in conversation],'output_schema':schema})
+        try:
+            # SDK retries are disabled: every actual provider attempt has its own receipt.
+            async with httpx.AsyncClient(timeout=request_timeout) as client:
+                configured = factory(model.model_name, provider_mode='openrouter', temperature=self.temperature, streaming=False,
+                                     max_tokens=max_tokens, request_timeout=request_timeout, max_retries=0,http_async_client=client,
+                                     **({'reasoning_effort':'none'} if 'gpt-5' in model.model_name else {}), **options)
                 response = await configured.ainvoke(conversation)
-            except Exception as exc:
-                logging.getLogger(__name__).warning('NTT provider failed task=%s error_type=%s',model.model_ref,type(exc).__name__)
-                raise
-        if not isinstance(response.content,str) or not response.content.strip() or response.response_metadata.get('finish_reason')=='length':
-            logging.getLogger(__name__).warning('NTT model incomplete task=%s reason=%s content_type=%s',model.model_ref,response.response_metadata.get('finish_reason'),type(response.content).__name__)
-            raise ValueError('The model did not complete its response.')
-        usage = getattr(response,'usage_metadata',None) or response.response_metadata.get('token_usage',{})
-        from pandita_harness.governance.context import token_upper_bound
-        return ModelResult(text=response.content,input_tokens=int(usage.get('input_tokens',usage.get('prompt_tokens',token_upper_bound(conversation)))),
-                           output_tokens=int(usage.get('output_tokens',usage.get('completion_tokens',token_upper_bound(response.content)))))
+            usage = getattr(response,'usage_metadata',None) or response.response_metadata.get('token_usage',{}) or {}
+            from pandita_harness.governance.context import token_upper_bound
+            def count(key,alternate,fallback):
+                value=usage.get(key,usage.get(alternate))
+                return (value,True) if type(value) is int and value>=0 else (token_upper_bound(fallback),False)
+            inputs,exact_in=count('input_tokens','prompt_tokens',conversation)
+            outputs,exact_out=count('output_tokens','completion_tokens',response.content)
+            cache_details=usage.get('input_token_details') or usage.get('prompt_tokens_details') or {}
+            cached=cache_details.get('cache_read',cache_details.get('cached_tokens',0))
+            reasoning_details=usage.get('output_token_details') or usage.get('completion_tokens_details') or {}
+            reasoning=reasoning_details.get('reasoning',reasoning_details.get('reasoning_tokens',0))
+            cached=cached if type(cached) is int and cached>=0 else 0
+            reasoning=reasoning if type(reasoning) is int and reasoning>=0 else 0
+            if self.audit:
+                self.audit('response',{'agent':model.model_ref,'model':model.model_name,'response':response.content,
+                    'finish_reason':response.response_metadata.get('finish_reason'),'input_tokens':inputs,'output_tokens':outputs,
+                    'cached_tokens':cached,'reasoning_tokens':reasoning,'usage_source':'provider_reported' if exact_in and exact_out else 'estimated',
+                    'seconds':round(time.monotonic()-started,3)})
+            if not isinstance(response.content,str) or not response.content.strip() or response.response_metadata.get('finish_reason')=='length':
+                raise ValueError('The model did not complete its response.')
+            return ModelResult(text=response.content,input_tokens=inputs,output_tokens=outputs,cached_tokens=cached,reasoning_tokens=reasoning)
+        except (Exception,asyncio.CancelledError) as exc:
+            if self.audit:self.audit('failure',{'agent':model.model_ref,'model':model.model_name,'error_type':type(exc).__name__,'seconds':round(time.monotonic()-started,3)})
+            logging.getLogger(__name__).warning('NTT provider failed task=%s error_type=%s',model.model_ref,type(exc).__name__)
+            raise
+
 
 
 async def complete(purpose, messages, *, schema=None, max_tokens=6000, timeout=60, temperature=0.2, delegated=False):
@@ -186,8 +209,9 @@ async def complete(purpose, messages, *, schema=None, max_tokens=6000, timeout=6
                 logging.getLogger(__name__).warning('NTT context exceeds budget task=%s estimated=%s limit=%s',purpose,estimated,capacity.context_tokens)
                 raise ValueError('Active evidence exceeds the model context budget.')
             return instruction,items,tools,omitted
-    runner=BoundRunner(store,PlatformProvider(schemas,temperature=temperature,delegated=delegated),authorize=authorize)
     ident=uuid4()
+    from .ai_audit import recorder
+    runner=BoundRunner(store,PlatformProvider(schemas,temperature=temperature,delegated=delegated,audit=recorder(store,ident)),authorize=authorize)
     row=runner.create(CreateSession(command_id=ident,agent_id=root,title=f'{purpose} · {identity.subject}'[:160]),identity.user)
     row=runner.turn(ident,Turn(command_id=uuid4(),expected_revision=row['revision'],text='Complete this task using the bound source snapshot; return the required response.'),identity.user)
     with store.transaction() as conn:

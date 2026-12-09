@@ -251,7 +251,8 @@ def materialize(solution, *, production=True, management_host_count=None,
                 guests['note'] += ' Planning VM sizes and cluster distribution require confirmation; no native application containers on OVE.'
                 link(cluster, guests, 'Runs inside guest VMs')
         workloads = management._workloads(result, zone)
-        imported_records = {f'intake-{index + 1}': record for index, record in enumerate(result.get('workloads', []))}
+        from .guest_inventory import records as guest_records
+        imported_records = guest_records(result)
         workload_nodes = {node['id']: node for node in result['nodes']}
         pools = {}
         for workload in workloads:
@@ -402,7 +403,7 @@ def materialize(solution, *, production=True, management_host_count=None,
                                           quantity_inputs={'physical_workers': sum(n['quantity'] for n in workers),
                                                            'physical_management_hosts': count, 'guest_vms': guest_count,
                                                            'metric': plan['unit']})
-        imported = {f'intake-{index + 1}': record for index, record in enumerate(result.get('workloads', []))}
+        imported = imported_records
         guest_os_counts = {'windows': 0, 'rhel': 0, 'sles': 0, 'ubuntu': 0}
         for node in guest_nodes:
             record = imported.get(node['id']) or imported.get(node.get('recovery_of'), {})

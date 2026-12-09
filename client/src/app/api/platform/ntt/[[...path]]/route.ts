@@ -30,7 +30,7 @@ async function forward(request:NextRequest,context:Context,method:string){
   }
  }
  const timeoutMs=path[0]==='rfps'?100000:path.includes('proposal')?90000:path[0]==='voice'?40000:
-  path[0]==='deals'&&path[2]==='research'?90000:30000;
+  path[0]==='deals'&&['research','architecture-review'].includes(path[2])?90000:30000;
  const response=await forwardRequest(input,method,`/api/platform/ntt${path.length?'/'+path.map(encodeURIComponent).join('/'):''}`,'platform',{timeoutMs});
  response.headers.set('Cache-Control','private, no-store');
  return response;

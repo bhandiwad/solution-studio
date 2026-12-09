@@ -182,7 +182,7 @@ def checks(data):
         if sku['tenancy'] not in ('both',n.get('placement',data['mode'])) or (data['mode']!='hybrid' and n.get('placement',data['mode'])!=data['mode']):add('tenancy-'+n['id'],f"{n['label']} is not eligible for this environment.",'blocking')
     if not any(n['sku']=='backup' or n.get('architecture_role')=='backup' for n in data['nodes']):add('backup','No managed backup included. Confirm the protection plan.','blocking')
     if not any(n['sku']=='firewall' or n.get('requirement_kind')=='firewall' or n.get('architecture_role')=='firewall' for n in data['nodes']):add('firewall','No firewall included. Confirm network protection.','blocking')
-    if 'dr' in skus and not data.get('recovery_region'):add('dr-location','Confirm the recovery site location.','blocking')
+    if ('dr' in skus or any(n['zone']=='Recovery' for n in data['nodes'])) and not data.get('recovery_region'):add('dr-location','Confirm the recovery site location.','blocking')
     if 'dr' in skus and not any(n['zone']=='Recovery' and (is_vm(n['sku']) or n['sku'] in ('host','host-xl')) for n in data['nodes']):add('dr-compute','DR replication is included, but recovery compute has not been allocated.','blocking')
     if data['mode'] in ('dedicated','hybrid') and data.get('facts',{}).get('failed_hosts',0)>0 and any(n['sku'] in ('host','host-xl') for n in data['nodes']) and sum(n['quantity'] for n in data['nodes'] if n['sku'] in ('host','host-xl'))<=data['facts']['failed_hosts']:add('host-resilience','A single host cannot provide host-failure resilience.','blocking')
     if skus.intersection({'gpu','gpu-cluster'}):add('gpu-benchmark','GPU sizing and site capacity require delivery validation.')

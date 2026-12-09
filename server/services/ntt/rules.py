@@ -8,7 +8,7 @@ from .catalog import BY_ID
 
 from .rule_applicability import applicability_fact_schema,APPLICATION_ENGINES
 
-EVALUATOR_VERSION='ntt-rules-2.4'
+EVALUATOR_VERSION='ntt-rules-2.5'
 SEED=json.loads(Path(__file__).with_name('rules_seed.json').read_text())
 SCOPES=('all','shared','dedicated','hybrid','gpu','database','dr','backup','protection','immutable','licenses','managed','oracle','sap','openshift','openshift_virtualization','messaging','analytics')
 ENGINEERING={'replication','backup_capacity','restore','host_resilience','retained_backup'}

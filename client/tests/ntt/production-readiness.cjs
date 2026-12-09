@@ -56,3 +56,18 @@ test('readiness identifies NTT owners and collapses passing evidence',()=>{
  assert.match(html,/<details><summary>1 checks passed/);
  assert.match(html,/approved pricebook, floor prices and validity dates/);
 });
+
+
+test('AI audit navigation follows server-granted administrator or architect access',()=>{
+ for(const [role,administrator,allowed] of [['sales',false,false],['architect',false,true],['sales',true,true],['customer',true,false]]){
+  const html=render(Navigation,{page:'ai-audit',role,administrator,approvalCount:0,roles:[],onNavigate(){},onRoleChange(){}});
+  assert.equal(html.includes('AI Audit'),allowed);
+ }
+});
+test('audit receipts distinguish estimated tokens and historical capture gaps',()=>{
+ const Receipt=compile('ai-audit.tsx','AuditCall');
+ const html=render(Receipt,{receipt:{call:{id:'call-1',model:'test',agent:'design',status:'completed',input_tokens:40,output_tokens:12,usage_source:'estimated'},records:{request:{messages:[{content:'10 VMs'}],redacted:true},response:{response:'Proposed architecture',input_tokens:40,output_tokens:12}}}});
+ assert.match(html,/Estimated/);assert.match(html,/10 VMs/);assert.match(html,/Proposed architecture/);assert.match(html,/redacted/);
+ const legacy=render(Receipt,{receipt:{call:{id:'old',model:'test',agent:'design',status:'failed',input_tokens:null,output_tokens:null,usage_source:'unavailable'},records:{},capture_note:'No details have been reconstructed.'}});
+ assert.match(legacy,/Usage unavailable/);assert.match(legacy,/No details have been reconstructed/);assert.doesNotMatch(legacy,/Request · instructions/);
+});

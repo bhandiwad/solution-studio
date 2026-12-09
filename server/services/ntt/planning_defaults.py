@@ -52,7 +52,7 @@ def apply(solution):
         assumptions['default:'+key]={'id':'default:'+key,'field':key,'value':deepcopy(value),
                                     'text':label,'status':'assumed','source':VERSION}
     for key,pattern in OPTION_PATTERNS.items():
-        if not re.search(pattern,text,re.I):default(key,False,'Not requested: '+key.replace('_',' ')+'.')
+        if not re.search(pattern,text,re.I) or key=='internet_facing' and re.search(r'\b(?:not|no)\s+(?:internet|public)[ -]facing\b',text,re.I):default(key,False,'Not requested: '+key.replace('_',' ')+'.')
         elif assumptions.get('default:'+key,{}).get('value') is False and facts.get(key) is False:
             facts.pop(key);assumptions.pop('default:'+key,None)
         # A positive phrase remains a real scope decision for the parser/reviewer;
@@ -95,6 +95,8 @@ def apply(solution):
         default('retention_days',30,'Daily backups retained for 30 days.')
         default('backup_retention_days',facts['retention_days'],'Use the selected backup retention.')
         default('backup_frequency_minutes',1440,'Daily backup schedule.')
+        if dr_requested(result):
+            default('backup_rpo_minutes',1440,'Backup restore-point objective: 24 hours. Cross-site replication is checked separately against the requested DR RPO.')
         default('daily_change_pct',2,'Backup sizing uses 2% daily change; editable planning estimate.')
         default('fulls_retained',2,'Retain two full backups per copy.')
         default('incrementals_retained',max(0,int(facts['retention_days'])-2),'Remaining daily restore points use incrementals.')
@@ -123,7 +125,7 @@ def apply(solution):
             default('backup_license_metric','site','Rubrik planning catalogue uses a site subscription.')
             default('backup_license_quantity',sum(n['quantity'] for n in nodes if n['id'] in ids('backup')),'Rubrik site quantity from the BoM.')
             default('backup_subscription_node_ids',ids('backup'),'Use the compiled Rubrik service.')
-            default('restart_minutes',120,'Allow two hours for detection, restart and validation.')
+            default('restart_minutes',min(120,facts.get('rto_minutes',1440)/4),'Planning allowance: up to two hours or one quarter of the requested RTO for detection, restart and validation.')
             workloads=result.get('workloads',[])
             if workloads and all(type(w.get('disk_gib')) in (int,float) for w in workloads):
                 tb=sum(w['disk_gib'] for w in workloads)*2**30/1e12
@@ -140,7 +142,7 @@ def apply(solution):
                 default('rpo_minutes',1440,'DR planning RPO: 24 hours; Architect can change this target.')
                 default('rto_minutes',1440,'DR planning RTO: 24 hours; validate application recovery before acceptance.')
                 default('replication_method','asynchronous','Proposed asynchronous Pure/Portworx replication; confirm supported product capability.')
-                default('replication_interval_minutes',60,'Plan hourly replication; validate change rate and link capacity before build.')
+                default('replication_interval_minutes',min(60,facts.get('rpo_minutes',60)),'Proposed replication interval is bounded by the requested RPO; validate change rate and link capacity before build.')
                 default('dr_operating_mode','warm_standby','Full-size preprovisioned recovery VMs; application activation follows the runbook.')
                 from .catalog import is_vm
                 protected=sorted(n['recovery_of'] for n in nodes if n.get('zone')=='Recovery' and n.get('recovery_of') and is_vm(n['sku']))
@@ -151,6 +153,14 @@ def apply(solution):
                     default('dr_replicated_usable_gib',plan['source_allocated_gib'],'DR replicas preserve imported disk allocations.')
                     default('dr_storage_available_gib',plan['planning_tb']*1e12/2**30,'DR allocated storage includes 15% replication journal reserve, rounded up to TB.')
                     default('dr_test_clone_gib',0,'No concurrent isolated DR test clone is included; add capacity for non-disruptive testing.')
+                elif not result.get('intake'):
+                    primary={n['id']:n for n in nodes if n['zone']=='Primary' and n['sku']=='block'}
+                    replicas=[n for n in nodes if n['zone']=='Recovery' and n['sku']=='block' and n.get('recovery_of') in primary]
+                    if replicas:
+                        data=sum(primary[i]['quantity'] for i in {n['recovery_of'] for n in replicas})*1e12/2**30
+                        default('dr_replicated_usable_gib',data,'DR data follows the selected primary block allocations; no usage reduction assumed.')
+                        default('dr_storage_available_gib',sum(n['quantity'] for n in replicas)*1e12/2**30,'Available DR block capacity from the saved design; journals are checked against this allocation.')
+                        default('dr_test_clone_gib',0,'No concurrent isolated DR test clone is included; add capacity for non-disruptive testing.')
                 default('dr_network_mode','re_ip','Use separate recovery subnets and DNS cutover; no L2 extension assumed.')
                 default('dr_partner_allowlist_actions',[],'Partner allowlist requirements are confirmed during delivery discovery.')
                 recovery_ips=[n for n in nodes if n.get('zone')=='Recovery' and metadata.get(n['id'],{}).get('role')=='public_ip']
@@ -177,7 +187,8 @@ def apply(solution):
                 if metadata.get(node['id'],{}).get('role') not in ('firewall','ingress_load_balancer'):continue
                 profile=profiles.setdefault(node['id'],{})
                 hosts=sorted(n['id'] for n in nodes if n.get('zone')==node.get('zone') and metadata.get(n['id'],{}).get('role')=='management_host')
-                profile.setdefault('ha_member_host_ids',hosts[:node['quantity']])
+                if len(hosts)>=node['quantity']:
+                    profile.setdefault('ha_member_host_ids',hosts[:node['quantity']])
                 if metadata[node['id']]['role']=='firewall':
                     profile.setdefault('security_failure_units',1)
                     profile.setdefault('security_load_sharing','active_passive')

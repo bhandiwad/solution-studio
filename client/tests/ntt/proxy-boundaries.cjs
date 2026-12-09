@@ -8,6 +8,13 @@ function load(forwardRequest){
 }
 const context=path=>({params:Promise.resolve({path})});
 
+test('architecture review gets enough gateway time for the bounded model call',async()=>{
+ let timeout;
+ const proxy=load(async(_request,_method,_url,_resource,options)=>{timeout=options.timeoutMs;return NextResponse.json({ok:true})});
+ await proxy.POST(new NextRequest('http://localhost/api/platform/ntt/deals/fixture/architecture-review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:1,role:'architect'})}),context(['deals','fixture','architecture-review']));
+ assert.equal(timeout,90000);
+});
+
 test('NTT proxy preserves authenticated request context and prevents caching',async()=>{
  let seen;
  const proxy=load(async(request,method,url,resource,options)=>{
