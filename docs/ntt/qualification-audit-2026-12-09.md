@@ -100,3 +100,25 @@ not recreated by this feature rollout.
 - Controlled learning is proposed in [AI audit and controlled improvement](ai-audit.md):
   approved reusable cases, correction/outcome measurement, held-out evaluation and
   reviewed versioned publication. Automatic model training was not implemented.
+
+## Final deployment record
+
+- Canonical UI: `https://ntt-solution-studio.vercel.app/ntt`.
+- Vercel deployment: `dpl_2TDYQu778xTa4cMbB55PkG1L4JnW` (promoted).
+- Oracle VM API/workers/monitor image: `ntt-solution-studio-api:20261209-r9`.
+- Oracle VM gateway image: `ntt-solution-studio-web:20261209-r8`.
+- Application change commit: `2587f38` on `bhandiwad/solution-studio` main.
+- Final model reviews returned HTTP 200 in 29.8 seconds (12-VM design) and
+  26.45 seconds (150-VM migration). Both returned `needs_attention`, not approval.
+  Reviewers must distinguish missing delivery evidence from an incorrect graph.
+  The model still challenges justified storage headroom and can overstate missing
+  RPO/RTO proof as critical; deterministic storage checks and explicit assumptions
+  remain the authority for those calculations. Do not present this judge as an
+  independently qualified engineering certification.
+- Final live migration re-assessment retained all 150 workloads and priced capacity;
+  application recovery decisions now correctly say warm standby.
+- Final browser regression switched role and navigated away during the read:
+  Opportunities remained selected after completion and selection controls re-enabled.
+  AI Audit was left open with actual completed and in-progress receipts.
+- Both disposable qualification databases were removed. API readiness returned
+  `ready`; CareerCalling container identity/start-time comparison was unchanged.
