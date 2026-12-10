@@ -44,15 +44,38 @@
    - **Integrations**: Mapped connector state accurately to **Available**, **Configured**, **Tested**, **Connected**, and **Unhealthy**; added Owner, Last sync (from `/connections/snapshots`), Credentials, Contract status, and **Next action** callout.
    - **RFP Analyst**: Distinguished automated specialist extraction from human bid/compliance decisions with explicit per-clause source quotes and decision status badges.
 
+## Pass 2 — Shared UI Component System & Full Workspace Unification
+
+10. **Shared UI component library & global controls (`ui.tsx`, `interface.css`)**
+    - Introduced reusable enterprise primitives (`PageHeader`, `StatusBadge`, `MetricStrip`, `FilterBar`, `SectionCard`, `EmptyState`, `formatStatusLabel`) used across every workspace and start page instead of ad-hoc per-page headers and toolbars.
+    - Fixed `<select>` dropdowns globally across the app: `appearance: none !important`, `select::picker-icon { display: none !important }`, custom SVG chevron with proper right padding (`36px`), vertically centered text (`line-height: 34px`), and matching compact sizing for the sidebar role preview.
+    - Standardized enterprise data tables (`.ntt-ui-table` / `.ntt-ui-table-clickable`), segmented category controls (`.ntt-ui-segmented`), and single-row horizontally scrollable tablet navigation (`@media(max-width:1179px)`).
+
+11. **Opportunities & My Work full-row clickable table (`opportunity-list.tsx`, `studio.tsx`)**
+    - Replaced boxed pseudo-row cards with a real enterprise `<table>` where the entire row (`<tr>`) is clickable and keyboard-accessible (`Enter` / `Space`), while reviewer chips keep direct review shortcuts via `stopPropagation()`.
+    - Fixed pending-owner clock icon spacing, unified status dots, and removed the duplicate Catalog search input in `studio.tsx`.
+
+12. **Templates & VMware Migration starting pages (`start-experience.tsx`)**
+    - **Templates**: Rebuilt with shared `PageHeader`, standalone `FilterBar` with segmented category tabs, balanced 3-column blueprint cards, crisp horizontal architecture step chips, and clean Scope + Configuration detail view.
+    - **VMware Migration**: Rebuilt with shared `PageHeader`, balanced 2-column setup + 5-step workflow timeline, clean Source Estate RVTools banner, and cleanly grouped target cards (**NTT Managed Cloud** vs **Hyperscaler / Public Cloud**).
+
+13. **Workspace pages migrated to shared components (`template-library.tsx`, `customers.tsx`, `context-library.tsx`, `rule-authoring.tsx`, `connections.tsx`, `source-inventory.tsx`, `operations.tsx`, `ai-audit.tsx`)**
+    - **Catalog**: Single search/family `FilterBar`, 3-card `MetricStrip`, formatted JSON VM specs (`4 vCPU · 16 GiB RAM · 100 GiB disk`), deduplicated unit/billing metric, and crisp full-fit table.
+    - **Customers**: Shared `PageHeader` with `Add Customer`, 3-card `MetricStrip`, origin filter + directory table, and structured Salesforce Synced Accounts table.
+    - **Knowledge**: Removed redundant outer card wrapper, added labeled `Archived` and `Refresh` actions, and adaptive 2-column split-pane document table when previewing a document.
+    - **Rules**: Shared `PageHeader`, 4-card `MetricStrip`, active `Drafts` table, clickable-row `Published Policy Rules` table with properly formatted Area/Scope labels (`DR`, `All workloads`) and non-wrapping review dates.
+    - **Integrations**: 4-card verified-state `MetricStrip`, equal-height 2-column connector `SectionCard` grid, non-contradictory verified status line, and unified `Saved Inventory` card.
+    - **Operations**: Fixed amber/warning styling on `Needs attention` badge, clean `MetricStrip` for worker heartbeat/failures/delay, grouped Deployment Checks cards, and formatted Background Work table.
+    - **AI Audit**: 4-card `MetricStrip`, searchable/filterable clickable-row executions table with formatted outcomes and Title Case status badges, and unified detail/receipt cards.
+
 ## Verification performed
 
-- **Manifest integrity**: `python3 scripts/verify_manifest.py` — **382 application files verified** (including new `client/tests/ntt/enterprise-ux.cjs`).
-- **Frontend unit & component tests**: `node --test tests/ntt/*.cjs` — **180 passed, 0 failed** (176 existing + 4 new regression checks).
+- **Manifest integrity**: `python3 scripts/verify_manifest.py` — **383 application files verified** (including new `client/src/app/ntt/ui.tsx` and `client/tests/ntt/enterprise-ux.cjs`).
+- **Frontend unit & component tests**: `node --test tests/ntt/*.cjs` — **183 passed, 0 failed** (176 existing + 7 enterprise UX checks).
 - **TypeScript check**: `tsc --noEmit` across `client/src/app/ntt/*.{ts,tsx}` — **0 errors**.
 - **Backend regression check**: `pytest -q tests/ntt/test_ai_audit.py tests/ntt/test_review.py tests/ntt/test_topology.py tests/ntt/test_proposal_files.py` — **35 passed, 1 opt-in DB test skipped**.
-- **Browser visual, interactive & responsive verification** (local Next.js preview harness against realistic multi-site DC+DR, unpriced draft, approved quote-ready, Finance review, Cost Explorer, AI Audit, and Integrations fixtures):
-  - Verified desktop (`1440x900`), tablet (`768x1024`), and mobile (`390x844`) with zero page-level horizontal overflow.
-  - Verified interactive chat proposal delta, Shared Understanding toggle, Architecture Add Component / Add Link drawers, Cost Explorer baseline modify/reset, and Finance working-role switch.
+- **Browser visual, interactive & responsive verification** (local Next.js preview harness across all 10 desktop screens + 768px tablet + 390px mobile):
+  - Verified clean single-chevron `<select>` dropdowns, full-row clickability in Opportunities (clicking Stage/Total cell opens deal workspace), single search input & clean formatted specs in Catalog, zero console errors across Customers & Operations deployment checks, clean Knowledge split pane, and single-line scrollable tablet navigation.
 
 ## Remaining limitations & boundaries
 

@@ -63,3 +63,49 @@ test('proposal toolbar clearly distinguishes Draft proposal, Approved proposal a
  assert.match(render(ProposalPanel,{deal:{...baseDeal,status:'approved'},role:'sales',onExport:()=>{}}),/Approved proposal/);
  assert.match(render(ProposalPanel,{deal:{...baseDeal,status:'approved',release_state:{status:'reconciled',quote_ready:true}},role:'sales',onExport:()=>{}}),/Released quote/);
 });
+
+test('opportunities list renders full-row clickable enterprise table rows with accessible labels',()=>{
+ const OpportunityList=load('opportunity-list.tsx').default;
+ const now='2026-12-10T01:30:00Z';
+ const deals=[
+  {id:'d1',customer_id:'c1',customer:{name:'Meridian Financial'},revision:4,status:'in_review',pending:['finance'],updated_at:now,component_count:12,solution:{name:'Core Banking DC/DR',mode:'dedicated',region:'Mumbai',pricebook:'P1',management:{}},pricing:{monthly:15612,setup:0,contract:562032,currency:'USD',complete:true,pricebook:'P1'},tracking:{state:'in_review',created_at:now,state_since:now,as_of:now,pending:[],next_actions:[],history:[]}},
+ ];
+ const html=render(OpportunityList,{deals,role:'sales',approvals:false,onOpen:()=>{},onRefresh:async()=>{}});
+ assert.match(html,/<table class="ntt-ui-table ntt-ui-table-clickable">/);
+ assert.match(html,/<tr tabindex="0" aria-label="Open Core Banking DC\/DR">/);
+});
+
+test('catalog template library uses shared UI components and deduplicates matching unit and billing metric',()=>{
+ const TemplateLibrary=load('template-library.tsx').default;
+ const html=render(TemplateLibrary,{
+  role:'sales',
+  templates:[
+   {sku:'NTT-VM-4C-16G',family:'compute_vm',name:'Standard Application VM',unit:'VM / month',billing_metric:'VM / month',attributes:{tier:'Compute'},requires:[],includes:[],unit_price:null,notes:'4 vCPU / 16 GiB'},
+  ],
+ });
+ assert.match(html,/ntt-ui-page-header/);
+ assert.match(html,/ntt-ui-metrics/);
+ assert.match(html,/ntt-ui-table/);
+ assert.match(html,/VM \/ month/);
+ assert.doesNotMatch(html,/VM \/ month · VM \/ month/);
+});
+
+test('start experience renders cohesive Templates and VMware Migration layouts with shared UI components',()=>{
+ const StartExperience=load('start-experience.tsx').default;
+ const snapshot={
+  customers:[{id:'meridian',name:'Meridian Financial',industry:'Banking',location:'Mumbai',contract:'',installed:[],brief:''}],
+  catalog:[],
+  solution_templates:[
+   {id:'dpc-dcdr',version:2,name:'NTT Dedicated Private Cloud (DC + DR)',category:'Private Cloud',description:'Dual-site DPC',mode:'dedicated',source:'new',vms:12,storage:24,flow:['Edge Firewall HA','OVE Pool'],includes:['HA perimeter'],excludes:['App refactor'],questions:['Confirm RPO']},
+  ],
+ };
+ const templatesHtml=render(StartExperience,{kind:'templates',data:snapshot,role:'sales',busy:false,onBack:()=>{},onCreate:async()=>{}});
+ assert.match(templatesHtml,/Solution Templates/);
+ assert.match(templatesHtml,/ntt-blueprint-grid/);
+ assert.match(templatesHtml,/ntt-ui-segmented/);
+ const migrationHtml=render(StartExperience,{kind:'migration',data:snapshot,role:'sales',busy:false,onBack:()=>{},onCreate:async()=>{}});
+ assert.match(migrationHtml,/Plan Your Move From VMware/);
+ assert.match(migrationHtml,/NTT Managed Cloud/);
+ assert.match(migrationHtml,/Hyperscaler \/ Public Cloud/);
+ assert.match(migrationHtml,/Continue to Estate Import/);
+});
