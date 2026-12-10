@@ -137,3 +137,28 @@ def test_actual_harness_receipts_paging_permissions_and_advisory_judge(isolated_
     with pytest.raises(w.NotFound):ai_audit.detail('fixture-architect',ORG,row['id'],'architect','not-a-call')
     with pytest.raises(w.Conflict):architecture_judge.review('fixture-sales',ORG,deal['id'],{'role':'sales','revision':999})
     with pytest.raises(ValueError):ai_audit.listing('fixture-architect',ORG,{'days':1000})
+
+
+def test_audit_subject_names_are_scoped_and_resolve_deals_and_rfps(monkeypatch):
+    deal_id,rfp_id=str(uuid4()),str(uuid4())
+    class Cursor:
+        def execute(self,sql,params):
+            assert 'org_id=%s AND workspace_id=%s' in sql
+            assert params[:2]==('org-a','workspace-a')
+            assert set(params[2])=={deal_id,rfp_id}
+            self.sql=sql
+        def fetchall(self):
+            if 'FROM ntt_deals' in self.sql:
+                return [(deal_id,'acme','Migration assessment')]
+            assert "document->>'context_customer_name'" in self.sql
+            return [(rfp_id,'Cloud RFP.pdf','Example Customer')]
+    @contextmanager
+    def transaction(user,org):
+        assert (user,org)==('user-a','org-a')
+        yield Cursor(),None
+    monkeypatch.setattr(w,'transaction',transaction)
+    monkeypatch.setattr(service,'workspace',lambda *a,**k:'workspace-a')
+    result=ai_audit._subject_names('user-a','org-a',[deal_id,rfp_id,'not-a-uuid'])
+    assert result[deal_id]['subject_name']=='Migration assessment'
+    assert result[deal_id]['subject_kind']=='deal'
+    assert result[rfp_id]['customer_name']=='Example Customer'

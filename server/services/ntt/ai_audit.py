@@ -56,16 +56,16 @@ def _subject_names(user,org,subjects):
         try:valid.append(str(UUID(str(ident))))
         except (TypeError,ValueError):continue
     if not valid:return {}
-    from . import service,domain
+    from . import service,catalog
     resolved={}
     try:
         with w.transaction(user,org) as (cur,manager):
             wid=service.workspace(cur,user,org,manager,lock=False)
-            customers={c['id']:c['name'] for c in domain.CUSTOMERS}
+            customers={c['id']:c['name'] for c in catalog.CUSTOMERS}
             cur.execute("SELECT id::text,customer_id,solution->>'name' FROM ntt_deals WHERE org_id=%s AND workspace_id=%s AND id = ANY(%s::uuid[])",(org,wid,valid))
             for did,cid,name in cur.fetchall():
                 resolved[did]={'subject_kind':'deal','subject_name':name or did[:8],'customer_name':customers.get(cid,cid)}
-            cur.execute("SELECT id::text,document->>'filename',document->>'customer_name' FROM ntt_rfps WHERE org_id=%s AND workspace_id=%s AND id = ANY(%s::uuid[])",(org,wid,valid))
+            cur.execute("SELECT id::text,document->>'filename',document->>'context_customer_name' FROM ntt_rfps WHERE org_id=%s AND workspace_id=%s AND id = ANY(%s::uuid[])",(org,wid,valid))
             for rid,filename,cname in cur.fetchall():
                 resolved[rid]={'subject_kind':'rfp','subject_name':filename or rid[:8],'customer_name':cname or None}
     except Exception:
