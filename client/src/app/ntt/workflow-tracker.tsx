@@ -10,17 +10,18 @@ import './workflow.css';
 function Age({since,now,title}:{since?:string|null;now:number;title:string}){
  return <span className="ntt-workflow-age" title={since?new Date(since).toLocaleString():'Timestamp unavailable'}><Clock3 size={13}/><b>{formatElapsed(elapsedSeconds(since,now))}</b><span>{title}</span></span>;
 }
-export function WorkflowStatus({tracking,role,administrator,dirty,busy=false,onAction,onTrack}:{tracking?:WorkflowTracking;role:Role;administrator:boolean;dirty:boolean;busy?:boolean;onAction:(action:WorkflowAction)=>void;onTrack:()=>void}){
+export function WorkflowStatus({tracking,role,administrator,dirty,busy=false,hideAction=false,onAction,onTrack}:{tracking?:WorkflowTracking;role:Role;administrator:boolean;dirty:boolean;busy?:boolean;hideAction?:boolean;onAction:(action:WorkflowAction)=>void;onTrack:()=>void}){
  const now=useWorkflowClock(tracking?.as_of);
- if(!tracking)return <div className="ntt-flow-status"><span>Status unavailable</span><button onClick={onTrack}>Review <ArrowRight size={14}/></button></div>;
+ if(!tracking)return <div className="ntt-flow-status"><span>Status unavailable</span>{!hideAction&&<button onClick={onTrack}>Review <ArrowRight size={14}/></button>}</div>;
  const pending=pendingOwners(tracking),action=tracking.next_actions.find(item=>item.role===role)||tracking.next_actions[0];
  const canSubmit=['sales','architect'].includes(role);
  const actionLabel=action?.action?(canSubmit?action.label:administrator?'Switch to Sales': 'Sales action required'):action?.role&&action.role!==role&&action.target==='reviews'?(administrator?`Open ${label(action.role)} review`:'View pending reviews'):action?.label;
- return <section className={'ntt-flow-status '+tracking.state} aria-label="Proposal status">
-  <span className="ntt-flow-state"><span/>{stateLabel(tracking.state)}</span>
-  <div className="ntt-flow-waiting">{pending.length?<><UsersRound size={15}/>{pending.slice(0,2).map(owner=><span key={owner.role} title={`${label(owner.role)} · ${ownerName(owner)}`}>{label(owner.role)} · <b>{ownerName(owner)}</b></span>)}{pending.length>2&&<button onClick={onTrack}>+{pending.length-2} teams</button>}</>:<span>{dirty?'Save changes to continue':action?.action==='prepare_review'?'Sales · submission pending':tracking.state==='quote_ready'?'Ready to share':action?.role?'Next: '+label(action.role):'No pending owner'}</span>}</div>
+ const extraTeams=pending.length-2;
+ return <section className={'ntt-flow-status '+tracking.state+(hideAction?' ntt-flow-status-embedded':'')} aria-label="Proposal status">
+  <span className={'ntt-flow-state '+tracking.state}><span/>{stateLabel(tracking.state)}</span>
+  <div className="ntt-flow-waiting">{pending.length?<><UsersRound size={14}/>{pending.slice(0,2).map(owner=><span key={owner.role} className="ntt-owner-chip" title={`${label(owner.role)} · ${ownerName(owner)}`}>{label(owner.role)} · <b>{ownerName(owner)}</b>{owner.is_mine?' (you)':''}</span>)}{extraTeams>0&&<button type="button" className="ntt-chip-btn" onClick={onTrack}>+{extraTeams} {extraTeams===1?'team':'teams'}</button>}</>:<span>{dirty?'Save changes to continue':action?.action==='prepare_review'?'Sales · submission pending':tracking.state==='quote_ready'?'Ready to share · not yet sent':action?.role?'Next: '+label(action.role):'No pending owner'}</span>}</div>
   <div className="ntt-flow-clocks"><Age since={tracking.state_since} now={now} title="in stage"/><Age since={tracking.created_at} now={now} title="total"/></div>
-  <div className="ntt-flow-actions"><button title="View proposal timeline" aria-label="View proposal timeline" onClick={onTrack}><History size={16}/></button>{action&&<button className="ntt-primary" disabled={busy||!!action.action&&(dirty||!canSubmit&&!administrator)} onClick={()=>onAction(action)}>{actionLabel}{busy?<LoaderCircle size={14} className="ntt-spin"/>:<ArrowRight size={14}/>}</button>}</div>
+  <div className="ntt-flow-actions"><button type="button" className="ntt-icon-btn" title="View proposal timeline" aria-label="View proposal timeline" onClick={onTrack}><History size={15}/></button>{!hideAction&&action&&<button className="ntt-primary" disabled={busy||!!action.action&&(dirty||!canSubmit&&!administrator)} onClick={()=>onAction(action)}>{actionLabel}{busy?<LoaderCircle size={14} className="ntt-spin"/>:<ArrowRight size={14}/>}</button>}</div>
  </section>;
 }
 

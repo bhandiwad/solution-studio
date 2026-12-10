@@ -48,6 +48,31 @@ def authorized(user,org,requested):
     yield store
 
 
+def _subject_names(user,org,subjects):
+    ids=[s for s in set(subjects) if s]
+    if not ids:return {}
+    valid=[]
+    for ident in ids:
+        try:valid.append(str(UUID(str(ident))))
+        except (TypeError,ValueError):continue
+    if not valid:return {}
+    from . import service,domain
+    resolved={}
+    try:
+        with w.transaction(user,org) as (cur,manager):
+            wid=service.workspace(cur,user,org,manager,lock=False)
+            customers={c['id']:c['name'] for c in domain.CUSTOMERS}
+            cur.execute("SELECT id::text,customer_id,solution->>'name' FROM ntt_deals WHERE org_id=%s AND workspace_id=%s AND id = ANY(%s::uuid[])",(org,wid,valid))
+            for did,cid,name in cur.fetchall():
+                resolved[did]={'subject_kind':'deal','subject_name':name or did[:8],'customer_name':customers.get(cid,cid)}
+            cur.execute("SELECT id::text,document->>'filename',document->>'customer_name' FROM ntt_rfps WHERE org_id=%s AND workspace_id=%s AND id = ANY(%s::uuid[])",(org,wid,valid))
+            for rid,filename,cname in cur.fetchall():
+                resolved[rid]={'subject_kind':'rfp','subject_name':filename or rid[:8],'customer_name':cname or None}
+    except Exception:
+        return {}
+    return resolved
+
+
 def listing(user,org,query):
     period=int(query.get('days',30))
     if period not in (7,30,90):raise ValueError('Choose a 7, 30 or 90 day period.')
@@ -70,11 +95,13 @@ def listing(user,org,query):
           AND (:purpose IS NULL OR state->'ntt_binding'->>'purpose'=:purpose)
           AND (:before IS NULL OR (updated_at,id)<(:before,CAST(:before_id AS uuid)))
           ORDER BY updated_at DESC,id DESC LIMIT 51'''),{'since':datetime.now(timezone.utc)-timedelta(days=period),'purpose':purpose,'before':before,'before_id':before_id}).mappings().all()
+    names=_subject_names(user,org,[(r['binding'] or {}).get('subject') for r in rows[:50]])
     items=[]
     for r in rows[:50]:
         binding=r['binding'] or {}
+        meta=names.get(str(binding.get('subject') or ''),{})
         items.append({'id':str(r['id']),'owner':r['owner'],'updated_at':r['updated_at'].isoformat(),'status':r['status'],
-                      **{k:binding.get(k) for k in ('purpose','subject','revision')},'calls':r['calls'],
+                      **{k:binding.get(k) for k in ('purpose','subject','revision')},**meta,'calls':r['calls'],
                       'input_tokens':int(r['input_tokens'] or 0) if r['completed_calls'] else None,
                       'output_tokens':int(r['output_tokens'] or 0) if r['completed_calls'] else None,
                       'unconfirmed_calls':max(0,r['calls']-r['completed_calls']),
@@ -118,6 +145,7 @@ def detail(user,org,ident,requested=None,call_id=None):
         return {'call':next(c for c in entries if c['id']==call_id),'records':records,
                 'capture_note':None if records else 'This older run did not capture individual provider payloads. No details have been reconstructed.'}
     binding=row['state']['ntt_binding']
+    meta=_subject_names(user,org,[binding.get('subject')]).get(str(binding.get('subject') or ''),{})
     timeline=[{'step':e['revision'],'event':e['kind'],'agent':e['data'].get('agent'),'at':e['created_at'].isoformat()} for e in events]
-    return {'id':str(ident),'owner':row['owner'],'status':row['state']['status'],'binding':binding,'calls':entries,
+    return {'id':str(ident),'owner':row['owner'],'status':row['state']['status'],'binding':binding,**meta,'calls':entries,
             'timeline':timeline,'truncated':len(events)==250}
