@@ -132,3 +132,29 @@ release correctly remained unready for CPQ sending. A browser check rendered the
 public sign-in screen. CareerCalling still returned HTTP 200; its container IDs and
 start times, plus the seven unchanged NTT dependencies, matched the pre-upgrade
 snapshot. No further database or worker restart was needed for Vercel publication.
+
+
+## Enterprise UI Deployment — 10 December 2026
+
+- Deployed the `ux/enterprise-polish` frontend from `21e2f8b` to the existing
+  canonical Vercel address. Deployment `dpl_9WfaqWGDkv7u2U4vPrHxYpFZ4TiD`
+  reached Ready before promotion. Previous deployment for frontend rollback:
+  `dpl_2TDYQu778xTa4cMbB55PkG1L4JnW`.
+- Corrected audit subject resolution in `613931e`: use the catalog customer
+  list and the stored RFP context customer name. A regression test covers
+  org/workspace-scoped lookup and deal/RFP labels.
+- Only the isolated Oracle `ntt-api` service changed to
+  `ntt-solution-studio-api:20261210-ux`, layered on the deployed r9 image.
+  A database backup and previous compose configuration were retained. No schema
+  migration, worker restart, gateway rebuild or CareerCalling update was needed.
+  CareerCalling container IDs and start times remained unchanged.
+- Validation: 382 manifest files verified; all 105 staged frontend files matched
+  the branch; 180 frontend tests passed; 36 focused backend tests passed and one
+  opt-in database test was skipped. Vercel compilation and type checking passed.
+- Authenticated checks through the canonical URL passed login, anonymous access
+  protection, static assets, 12 saved opportunities, two saved deal graphs and
+  commercial responses, integrations, operations and 20 named AI audit records.
+- Browser checks confirmed the compact deal header, Design Together, primary/DR
+  architecture, Architect review handoff and named AI Audit listing. No approval,
+  quote release, new model run or customer-data edit was performed. This was a
+  deployment smoke check, not a repeat of the complete commercial acceptance suite.

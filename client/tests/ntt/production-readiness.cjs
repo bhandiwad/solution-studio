@@ -4,7 +4,7 @@ function compile(name,exportName='default'){
  const file=path.resolve(__dirname,'../../src/app/ntt/'+name);
  const out=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;
  const mod=new Module(file);mod.paths=Module._nodeModulePaths(path.dirname(file));const original=mod.require.bind(mod);
- mod.require=id=>id==='./types'?{label:x=>x}:original(id);mod._compile(out,file);return mod.exports[exportName];
+ mod.require=id=>id.endsWith('.css')?{}:id==='./types'?{label:x=>x}:id==='./ui'?compile('ui.tsx',null):original(id);mod._compile(out,file);return exportName?mod.exports[exportName]:mod.exports;
 }
 const Navigation=compile('workspace-navigation.tsx'),Validation=compile('validation-panel.tsx');
 const render=(component,props)=>renderToStaticMarkup(React.createElement(component,props));
